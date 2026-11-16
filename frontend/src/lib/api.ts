@@ -40,7 +40,11 @@ export function resolveApiUrl(path: string): string {
     return path;
   }
   const normalized = path.startsWith("/") ? path : `/${path}`;
-  if (typeof window !== "undefined" && (window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost")) {
+  if (
+    typeof window !== "undefined" &&
+    (window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost") &&
+    (window.location.port === "3000" || window.location.port === "3001")
+  ) {
     return `http://${window.location.hostname}:8000${normalized}`;
   }
   return normalized;

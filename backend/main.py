@@ -50,3 +50,8 @@ def health_check():
         "status": "ok",
         "runtime": settings.get_safe_status(),
     }
+
+
+static_out_dir = ROOT_DIR / "frontend" / "out"
+if static_out_dir.exists() and (static_out_dir / "index.html").exists():
+    app.mount("/", StaticFiles(directory=str(static_out_dir), html=True), name="spa")
