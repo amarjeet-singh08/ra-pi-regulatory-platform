@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Check, GitCompareArrows, Plus, Sparkles } from "lucide-react";
+import { Check, GitCompareArrows, Plus, Sparkles, Trash2 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { FormField, SectionHint } from "@/components/FormHelpers";
 import { useSession } from "@/lib/session";
@@ -245,14 +245,36 @@ export default function ChangesPage() {
               )}
               </div>
             </div>
-            {canApprove && selected.draft_impact_report && (
+            {((canApprove && selected.draft_impact_report) || can("change:write")) && (
               <div className="sap-pane-footer">
-                <button type="button" className="sap-btn sap-btn-primary" onClick={() => reviewChange(selected.id, "Approved by RA/QA")}>
-                  <Check size={13} /> Confirm RA/QA Decision
-                </button>
-                <button type="button" className="sap-btn" onClick={() => reviewChange(selected.id, "Additional Data Requested")}>
-                  Request Data
-                </button>
+                {canApprove && selected.draft_impact_report && (
+                  <>
+                    <button type="button" className="sap-btn sap-btn-primary" onClick={() => reviewChange(selected.id, "Approved by RA/QA")}>
+                      <Check size={13} /> Confirm RA/QA Decision
+                    </button>
+                    <button type="button" className="sap-btn" onClick={() => reviewChange(selected.id, "Additional Data Requested")}>
+                      Request Data
+                    </button>
+                  </>
+                )}
+                {can("change:write") && (
+                  <button
+                    type="button"
+                    className="sap-btn sap-btn-danger"
+                    onClick={async () => {
+                      if (!selected || !window.confirm(`Delete change event '${selected.title}'?`)) return;
+                      try {
+                        await apiFetch(`/api/changes/${selected.id}`, { method: "DELETE" });
+                        pushToast("success", `Deleted ${selected.id}.`);
+                        await loadChanges();
+                      } catch (err: any) {
+                        pushToast("error", err.message);
+                      }
+                    }}
+                  >
+                    <Trash2 size={13} /> Delete
+                  </button>
+                )}
               </div>
             )}
           </section>

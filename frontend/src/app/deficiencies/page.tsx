@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Check, MessageSquareWarning, Plus, Sparkles } from "lucide-react";
+import { Check, MessageSquareWarning, Plus, Sparkles, Trash2 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { FormField, SectionHint } from "@/components/FormHelpers";
 import { useSession } from "@/lib/session";
@@ -241,6 +241,24 @@ export default function DeficienciesPage() {
                 <button type="submit" className="sap-btn sap-btn-primary">
                   <Check size={13} /> Save Revision &amp; Status
                 </button>
+                {canWrite && (
+                  <button
+                    type="button"
+                    className="sap-btn sap-btn-danger"
+                    onClick={async () => {
+                      if (!selected || !window.confirm(`Delete deficiency query '${selected.id}'?`)) return;
+                      try {
+                        await apiFetch(`/api/deficiencies/${selected.id}`, { method: "DELETE" });
+                        pushToast("success", `Deleted ${selected.id}.`);
+                        await loadData();
+                      } catch (err: any) {
+                        pushToast("error", err.message);
+                      }
+                    }}
+                  >
+                    <Trash2 size={13} /> Delete
+                  </button>
+                )}
               </div>
             )}
           </form>

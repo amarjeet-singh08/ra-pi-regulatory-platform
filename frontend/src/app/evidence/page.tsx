@@ -2,7 +2,7 @@
 
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { CheckCircle2, GitCompare, SearchCheck, ShieldAlert } from "lucide-react";
+import { CheckCircle2, GitCompare, SearchCheck, ShieldAlert, Trash2 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { FormField, SectionHint } from "@/components/FormHelpers";
 import { useSession } from "@/lib/session";
@@ -268,6 +268,22 @@ function EvidenceInner() {
                     <button type="submit" className="sap-btn sap-btn-primary">
                       <CheckCircle2 size={13} /> Save Decision
                     </button>
+                    <button
+                      type="button"
+                      className="sap-btn sap-btn-danger"
+                      onClick={async () => {
+                        if (!selectedMatch || !window.confirm(`Delete evidence match '${selectedMatch.id}'?`)) return;
+                        try {
+                          await apiFetch(`/api/evidence/${selectedMatch.id}`, { method: "DELETE" });
+                          pushToast("success", `Deleted ${selectedMatch.id}.`);
+                          await loadAll();
+                        } catch (err: any) {
+                          pushToast("error", err.message);
+                        }
+                      }}
+                    >
+                      <Trash2 size={13} /> Delete
+                    </button>
                   </div>
                 )}
               </form>
@@ -351,6 +367,22 @@ function EvidenceInner() {
                 {canReview && (
                   <div className="sap-pane-footer">
                     <button type="submit" className="sap-btn sap-btn-primary">Save Resolution</button>
+                    <button
+                      type="button"
+                      className="sap-btn sap-btn-danger"
+                      onClick={async () => {
+                        if (!selectedFinding || !window.confirm(`Delete discrepancy finding '${selectedFinding.id}'?`)) return;
+                        try {
+                          await apiFetch(`/api/consistency/${selectedFinding.id}`, { method: "DELETE" });
+                          pushToast("success", `Deleted ${selectedFinding.id}.`);
+                          await loadAll();
+                        } catch (err: any) {
+                          pushToast("error", err.message);
+                        }
+                      }}
+                    >
+                      <Trash2 size={13} /> Delete
+                    </button>
                   </div>
                 )}
               </form>

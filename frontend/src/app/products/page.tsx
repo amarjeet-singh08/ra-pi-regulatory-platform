@@ -2,7 +2,7 @@
 
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Edit3, Plus, Search, X } from "lucide-react";
+import { Edit3, Plus, Search, Trash2, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { FormField, SectionHint } from "@/components/FormHelpers";
 import { useSession } from "@/lib/session";
@@ -220,6 +220,44 @@ function ProductsInner() {
     }
   };
 
+  const handleDeleteProduct = async (pid: string, pname: string) => {
+    if (!window.confirm(`Delete product '${pname}' and its linked CTD dossiers?`)) return;
+    try {
+      await apiFetch(`/api/products/${pid}`, { method: "DELETE" });
+      pushToast("success", `Deleted ${pname}.`);
+      if (selectedId === pid) {
+        setSelectedId("");
+        setDetail(null);
+      }
+      await loadList();
+    } catch (err: any) {
+      pushToast("error", err.message);
+    }
+  };
+
+  const handleDeleteRegistration = async (regId: string, refCode: string) => {
+    if (!selectedId || !window.confirm(`Delete registration '${refCode}'?`)) return;
+    try {
+      await apiFetch(`/api/products/${selectedId}/registrations/${regId}`, { method: "DELETE" });
+      pushToast("success", `Removed registration ${refCode}.`);
+      await loadDetail(selectedId);
+    } catch (err: any) {
+      pushToast("error", err.message);
+    }
+  };
+
+  const handleDeleteSite = async (siteId: string, sname: string) => {
+    if (!window.confirm(`Delete manufacturing facility '${sname}'?`)) return;
+    try {
+      await apiFetch(`/api/products/sites/${siteId}`, { method: "DELETE" });
+      pushToast("success", `Deleted facility ${sname}.`);
+      await loadList();
+      if (selectedId) await loadDetail(selectedId);
+    } catch (err: any) {
+      pushToast("error", err.message);
+    }
+  };
+
   const p = detail?.product;
   let marketsList: string[] = [];
   if (p?.regulatory_markets_json) {
@@ -323,9 +361,12 @@ function ProductsInner() {
               </div>
             </div>
             {can("product:write") && (
-              <div style={{ display: "flex", gap: 8 }}>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <button type="button" className="sap-btn sap-btn-sm" onClick={openEdit}>
                   <Edit3 size={13} /> Edit
+                </button>
+                <button type="button" className="sap-btn sap-btn-sm sap-btn-danger" onClick={() => handleDeleteProduct(p.id, p.product_name)}>
+                  <Trash2 size={13} /> Delete Product
                 </button>
                 <button type="button" className="sap-btn sap-btn-sm sap-btn-primary" onClick={() => setRegModal(true)}>
                   <Plus size={13} /> Add Registration
@@ -405,12 +446,27 @@ function ProductsInner() {
             {activeTab === 4 && (
               <div className="sap-table-wrap">
                 <table className="sap-table">
-                  <thead><tr><th>ID</th><th>Authority</th><th>Application Type</th><th>Dossier Ref</th><th>Status</th><th>Submitted</th><th>Renewal</th></tr></thead>
+                  <thead><tr><th>ID</th><th>Authority</th><th>Application Type</th><th>Dossier Ref</th><th>Status</th><th>Submitted</th><th>Renewal</th>{can("product:write") && <th>Action</th>}</tr></thead>
                   <tbody>
                     {(detail.registrations || []).length === 0 ? (
-                      <tr><td colSpan={7}>No registration filings added yet.</td></tr>
+                      <tr><td colSpan={can("product:write") ? 8 : 7}>No registration filings added yet.</td></tr>
                     ) : detail.registrations.map((r: any) => (
-                      <tr key={r.id}><td><strong>{r.id}</strong></td><td>{r.authority_name}</td><td>{r.application_type}</td><td>{r.dossier_ref}</td><td><span className="sap-badge sap-badge-warning">{r.status}</span></td><td>{r.submitted_date}</td><td>{r.next_renewal_date || "—"}</td></tr>
+                      <tr key={r.id}>
+                        <td><strong>{r.id}</strong></td>
+                        <td>{r.authority_name}</td>
+                        <td>{r.application_type}</td>
+                        <td>{r.dossier_ref}</td>
+                        <td><span className="sap-badge sap-badge-warning">{r.status}</span></td>
+                        <td>{r.submitted_date}</td>
+                        <td>{r.next_renewal_date || "—"}</td>
+                        {can("product:write") && (
+                          <td>
+                            <button type="button" className="sap-btn sap-btn-sm sap-btn-danger" onClick={() => handleDeleteRegistration(r.id, r.dossier_ref)}>
+                              <Trash2 size={12} /> Delete
+                            </button>
+                          </td>
+                        )}
+                      </tr>
                     ))}
                   </tbody>
                 </table>
@@ -633,6 +689,21 @@ function ProductsInner() {
                   <button type="button" className="sap-btn" onClick={() => setSiteModal(false)}>Cancel</button>
                   <button type="submit" className="sap-btn sap-btn-primary">Save Facility</button>
                 </div>
+                {sites.length > 0 && (
+                  <div style={{ borderTop: "1px solid #E2E8F0", paddingTop: 10, marginTop: 4 }}>
+                    <div style={{ fontSize: 12, fontWeight: 600, color: "#1B365D", marginBottom: 6 }}>Registered Facilities ({sites.length})</div>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 150, overflowY: "auto" }}>
+                      {sites.map((s) => (
+                        <div key={s.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 12, padding: "6px 8px", border: "1px solid #E2E8F0", borderRadius: 4 }}>
+                          <span><strong>{s.site_code}</strong> · {s.name} ({s.country})</span>
+                          <button type="button" className="sap-btn sap-btn-sm sap-btn-danger" onClick={() => handleDeleteSite(s.id, s.name)}>
+                            <Trash2 size={11} /> Delete
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             </form>
           </div>

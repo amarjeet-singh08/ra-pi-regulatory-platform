@@ -655,6 +655,203 @@ def _extract_relevant_sentences(query: str, chunks: List[Dict[str, Any]], max_se
     return [item[1] for item in scored[:max_sentences]]
 
 
+_PHARMA_ALLOW_TERMS = {
+    "pharma", "pharmaceutical", "drug", "medicine", "medicinal", "api", "excipient", "formulation",
+    "dosage", "tablet", "capsule", "injectable", "parenteral", "sterile", "lyophilized", "ophthalmic",
+    "ctd", "ectd", "actd", "module 1", "module 2", "module 3", "module 4", "module 5", "qos", "dossier",
+    "regulatory", "regulation", "guideline", "ich", "cdsco", "fda", "usfda", "ema", "mhra", "tga", "who",
+    "pmda", "anvisa", "hc", "health canada", "sugam", "form 44", "ct-21", "ct21", "anda", "nda", "bla", "ind",
+    "maa", "dmf", "asmf", "cep", "certificate of suitability", "copp", "fsc", "gmp", "cgmp", "glp", "gcp",
+    "gdp", "gvp", "schedule m", "annex", "21 cfr", "part 11", "alcoa", "data integrity", "stability",
+    "zone iv", "zone ivb", "zone ii", "accelerated", "long term", "shelf life", "expiry", "retest",
+    "dissolution", "assay", "impurity", "impurities", "nitrosamine", "ndma", "elemental", "ich q", "ich e",
+    "ich m", "ich s", "q1a", "q1e", "q2", "q3", "q3d", "q6", "q7", "q8", "q9", "q10", "q11", "q12", "m7",
+    "m4", "bioequivalence", "bioavailability", "pk", "pd", "pharmacokinetic", "clinical", "trial", "protocol",
+    "informed consent", "ethics", "irb", "iec", "pv", "pharmacovigilance", "psur", "pbrer", "rmp", "icsr",
+    "adverse event", "adr", "signal detection", "smpc", "pil", "leaflet", "artwork", "labeling", "labelling",
+    "serialization", "batch", "bpr", "bmr", "mfr", "coa", "certificate of analysis", "specification", "spec",
+    "validation", "amv", "pv", "ppq", "cleaning validation", "process validation", "media fill", "hold time",
+    "oos", "oot", "deviation", "capa", "change control", "variation", "cbe", "pas", "type ia", "type ib",
+    "type ii", "renewal", "deficiency", "query", "crl", "complete response", "rtq", "audit", "inspection",
+    "483", "warning letter", "eip", "usp", "ip", "ep", "bp", "jp", "pharmacopoeia", "monograph", "qa", "qc",
+    "microbiology", "endotoxin", "lal", "bioburden", "sterility", "water system", "hvac", "cleanroom",
+    "iso 14644", "cold chain", "packaging", "blister", "hdpe", "extractable", "leachable", "tech transfer",
+    "product", "site", "facility", "manufacturer", "marketing authorization", "mah",
+}
+
+_APP_ALLOW_TERMS = {
+    "ra pi", "ra π", "rapi", "as workstation", "asws", "workspace", "login", "sign in", "password",
+    "user", "role", "admin", "administrator", "upload", "document", "repository", "requirement", "evidence",
+    "consistency", "copilot", "assistant", "hub", "workflow", "task", "approval", "report", "excel", "pdf",
+    "export", "delete", "remove", "reset", "organization", "notification", "audit trail", "how to", "how do i",
+    "this app", "platform", "feature", "button", "page", "section", "filter", "module",
+}
+
+_OFF_TOPIC_INDICATORS = {
+    "recipe", "cook", "cooking", "pizza", "biryani", "cake", "movie", "film", "song", "music", "lyrics",
+    "cricket", "football", "soccer", "nba", "ipl", "fifa", "score", "match winner", "horoscope", "zodiac",
+    "astrology", "joke", "poem", "story", "novel", "anime", "game", "minecraft", "valorant", "gta",
+    "bitcoin", "crypto", "stock tip", "forex", "weather", "flight", "hotel", "vacation", "dating",
+    "relationship", "girlfriend", "boyfriend", "meme", "fashion", "outfit", "workout", "gym diet",
+    "python homework", "sort an array", "leetcode", "html css tutorial", "translate into spanish",
+}
+
+
+_PHARMA_ALLOW_PATTERNS = [
+    re.compile(rf"\b{re.escape(term)}\b")
+    for term in _PHARMA_ALLOW_TERMS
+]
+_APP_ALLOW_PATTERNS = [
+    re.compile(rf"\b{re.escape(term)}\b")
+    for term in _APP_ALLOW_TERMS
+]
+_OFF_TOPIC_PATTERNS = [
+    re.compile(rf"\b{re.escape(term)}\b")
+    for term in _OFF_TOPIC_INDICATORS
+]
+
+
+def _is_off_topic_query(query: str, has_repo_context: bool) -> bool:
+    """Reject clearly non-pharmaceutical / non-platform topics cleanly using word boundaries."""
+    ql = (query or "").strip().lower()
+    if not ql:
+        return True
+    has_pharma = any(pat.search(ql) for pat in _PHARMA_ALLOW_PATTERNS)
+    has_app = any(pat.search(ql) for pat in _APP_ALLOW_PATTERNS)
+    if has_pharma or has_app:
+        return False
+    if any(pat.search(ql) for pat in _OFF_TOPIC_PATTERNS):
+        return True
+    if has_repo_context and len(ql.split()) >= 2:
+        return False
+    return True
+
+
+def _synthesize_app_guide(ql: str) -> Optional[Dict[str, Any]]:
+    """Deterministic guide for RA π platform operation and workflow troubleshooting."""
+    if not any(k in ql for k in ("how to", "how do i", "use ra", "app", "platform", "login", "user", "role", "password", "admin", "organization", "as workstation", "workflow", "upload", "document", "ctd", "ectd", "dossier", "product", "site", "delete", "export", "report", "excel", "pdf")):
+        return None
+    if any(k in ql for k in ("user", "login", "role", "password", "admin", "organization", "as workstation")):
+        return {
+            "direct_response": "User accounts, roles, and organization access are managed centrally by the AS WORKSTATION Administrator.",
+            "key_points": [
+                "On the Sign-In screen, select your Username from the dropdown and enter your Password.",
+                "Administrators open Workflow & Approvals -> User Administration to create accounts, assign roles, reset passwords, or delete users.",
+                "AS WORKSTATION is configured as the Developer Organization under Application Settings.",
+                "Audit trails and user provisioning remain strictly limited to the Administrator role.",
+            ],
+            "supporting_explanation": "Role-based access controls ensure Regulatory Writers, Quality Reviewers, RA Heads, and Viewers only see and act on permitted dossier workflows.",
+            "source_documents": ["RA π Operational Guide — AS WORKSTATION"],
+            "page_and_section_refs": ["Sign-In & Workflow Administration"],
+            "relevant_provisions": ["RBAC & 21 CFR Part 11 Traceability"],
+            "uncertainty_or_missing": "Contact your AS WORKSTATION Administrator if your username is missing or locked.",
+            "suggested_next_action": "Open Workflow & Approvals if signed in as Administrator to provision team credentials.",
+            "recommended_actions": ["Assign least-privilege roles per department", "Verify active users appear in the Sign-In username list"],
+        }
+    return {
+        "direct_response": "RA π connects Product Registration, Document Upload, eCTD Dossier Mapping, and Regulatory Export in a structured lifecycle.",
+        "key_points": [
+            "1. Register a Pharmaceutical Product and Manufacturing Site in Product Registry.",
+            "2. Upload PDF, DOCX, TXT, or XLSX technical/regulatory files in Document Repository for instant viewing and download links.",
+            "3. Extract Requirements, map them into eCTD Modules 1–5, and link Repository Evidence & Cross-Document Consistency checks.",
+            "4. Export clean PDF Dossier Briefs or Excel Matrices with active document links under Audit & Reports, or remove obsolete records via Delete.",
+        ],
+        "supporting_explanation": "Every uploaded file receives a SHA-256 checksum, indexed page text, and downloadable reference link inside exported reports.",
+        "source_documents": ["RA π Platform Workflow — AS WORKSTATION"],
+        "page_and_section_refs": ["Product Registry -> Repository -> eCTD -> Reports"],
+        "relevant_provisions": ["ICH M4 eCTD Structure"],
+        "uncertainty_or_missing": "Ensure uploaded PDFs contain selectable text rather than flat image scans for instant indexing.",
+        "suggested_next_action": "Navigate to Product Registry or Document Repository from the left sidebar to begin.",
+        "recommended_actions": ["Register a product with target market before uploading", "Run Requirement & Evidence linking prior to exporting reports"],
+    }
+
+
+def _synthesize_pharma_domain_answer(ql: str) -> Optional[Dict[str, Any]]:
+    """Provide structured pharmaceutical regulatory & quality guidance even before company documents are uploaded."""
+    if any(k in ql for k in ("nitrosamine", "ndma", "ndea", "m7", "confirmatory")):
+        return {
+            "direct_response": "Nitrosamine control requires a 3-step lifecycle evaluation under ICH M7(R2) and EMA/FDA/CDSCO nitrosamine guidance.",
+            "key_points": [
+                "Step 1 (Risk Assessment): Evaluate API synthesis routes, secondary/tertiary amines, nitrosating agents, recovered solvents, catalysts, and blister/excipient nitrites.",
+                "Step 2 (Confirmatory Testing): Perform validated LC-MS/MS or GC-MS/MS testing if root-cause risk exists, verifying Acceptable Intake (AI) limits (e.g., CPCA Potency Category 1–5).",
+                "Step 3 (Risk Mitigation / Variation): Submit CMC variations to tighten specifications, modify synthesis/excipients, or adjust shelf life prior to dossier approval.",
+            ],
+            "supporting_explanation": "Regulators require documented Step 1 risk assessments across CTD Module 3.2.S.3.2 (API Impurities) and 3.2.P.5.5 (Characterization of Impurities).",
+            "source_documents": ["ICH M7(R2) & Health Authority Nitrosamine Guidance"],
+            "page_and_section_refs": ["CTD Module 3.2.S.3.2 & 3.2.P.5.5"],
+            "relevant_provisions": ["ICH M7(R2)", "USFDA/EMA Nitrosamine AI Guidance"],
+            "uncertainty_or_missing": "No company-specific confirmatory COA is linked yet; upload analytical reports to ground product-specific numbers.",
+            "suggested_next_action": "Upload the API/DP Nitrosamine Risk Evaluation PDF to Document Repository and map it to Module 3.2.P.5.",
+            "recommended_actions": ["Verify nitrite levels in excipients and primary packaging", "Check CPCA limit against Maximum Daily Dose (MDD)"],
+        }
+    if any(k in ql for k in ("stability", "zone iv", "zone ivb", "zone ii", "shelf life", "q1a", "q1e")):
+        return {
+            "direct_response": "Climatic Zone stability requirements depend on target registration markets under ICH Q1A(R2), Q1E, and WHO Technical Report Series.",
+            "key_points": [
+                "Zone IVb (Hot & Humid — e.g., India CDSCO, ASEAN, Brazil): Long-term at 30°C ± 2°C / 75% RH ± 5% RH; Accelerated at 40°C ± 2°C / 75% RH ± 5% RH.",
+                "Zone II (Temperate — US/EU): Long-term at 25°C ± 2°C / 60% RH ± 5% RH; Accelerated at 40°C / 75% RH.",
+                "Dossier Submission Minimum: Typically 6 months accelerated + 6–12 months long-term on 3 primary batches.",
+                "Statistical Extrapolation (ICH Q1E): Proposed shelf life must never exceed real-time data + 12 months (max 2x real-time) without significant change.",
+            ],
+            "supporting_explanation": "Storage statements on Module 1 SmPC/Labeling must match exact Module 3.2.P.8 stability protocol conditions.",
+            "source_documents": ["ICH Q1A(R2), Q1E & WHO TRS 1010 Stability Guidelines"],
+            "page_and_section_refs": ["CTD Module 3.2.P.8 & Module 1.3 Product Information"],
+            "relevant_provisions": ["ICH Q1A(R2)", "ICH Q1E", "WHO Annex 10"],
+            "uncertainty_or_missing": "Upload your Stability Summary Report to cross-check labeled storage conditions against raw batch data.",
+            "suggested_next_action": "Run Cross-Document Consistency between Stability Protocols and Labeling Artwork.",
+            "recommended_actions": ["Confirm 30°C/75% RH data availability for India/ASEAN filings", "Align photostability (ICH Q1B) if light-sensitive"],
+        }
+    if any(k in ql for k in ("oos", "oot", "deviation", "capa", "investigation", "out of specification")):
+        return {
+            "direct_response": "OOS and Deviation handling must follow USFDA OOS Guidance (2022) and EU GMP / ICH Q10 Phase I & Phase II root-cause investigations.",
+            "key_points": [
+                "Phase I (Laboratory Assessment): Retain test preparations immediately; verify calculations, calibration, suitability, and glassware before discarding samples.",
+                "Phase II (Full-Scale Manufacturing Investigation): Escalate to QA whenever no assignable lab error exists; inspect BMR, raw materials, equipment logs, and stability batches.",
+                "CAPA & Effectiveness: Define preventive actions addressing systemic root causes and verify effectiveness over subsequent batches.",
+            ],
+            "supporting_explanation": "Retesting without documented Phase I laboratory error or a pre-approved retest protocol violates ALCOA+ data integrity.",
+            "source_documents": ["USFDA Guidance: Investigating OOS Test Results & ICH Q10"],
+            "page_and_section_refs": ["Quality Management System / QC Laboratory Compliance"],
+            "relevant_provisions": ["21 CFR 211.192", "ICH Q10 Pharmaceutical Quality System"],
+            "uncertainty_or_missing": "Upload Deviation/CAPA or CoA files to review batch-level disposition details.",
+            "suggested_next_action": "Log open manufacturing/analytical impacts under Change Management & Deficiencies if dossier commitments are affected.",
+            "recommended_actions": ["Preserve original analytical preparations prior to invalidation", "Assess impact on distributed and stability batches"],
+        }
+    if any(k in ql for k in ("variation", "change control", "cbe", "pas", "type ia", "type ib", "type ii")):
+        return {
+            "direct_response": "Post-approval CMC and labeling changes require risk classification under USFDA Scales/Changes (21 CFR 314.70) or EU Variations Regulation (EC) 1234/2008.",
+            "key_points": [
+                "Minor Administrative/Editorial (Type IA / Annual Report): Low quality risk notifications submitted within prescribed timelines.",
+                "Moderate Changes (Type IB / CBE-0 / CBE-30): Minor specification tightening, alternate validated QC site, or minor process adjustments.",
+                "Major Changes (Type II / Prior Approval Supplement - PAS): Critical site transfer, formulation change, shelf-life extension beyond protocol, or new API supplier without CEP.",
+            ],
+            "supporting_explanation": "ICH Q12 Established Conditions clarify which dossier commitments require formal authority filings versus internal PQS change control.",
+            "source_documents": ["21 CFR 314.70, EU Variations Classification Guideline & ICH Q12"],
+            "page_and_section_refs": ["Post-Approval Lifecycle / Change Management"],
+            "relevant_provisions": ["ICH Q12", "USFDA Changes to an Approved NDA/ANDA", "EMA Variation Guidelines"],
+            "uncertainty_or_missing": "Create a Change Event in RA π Change Management to link impacted product registrations.",
+            "suggested_next_action": "Log the proposed technical change in Change Management to generate market-by-market assessment tasks.",
+            "recommended_actions": ["Compare pre- vs post-change comparative dissolution and stability commitments", "Verify target country regional filing category"],
+        }
+    if any(pat.search(ql) for pat in _PHARMA_ALLOW_PATTERNS):
+        return {
+            "direct_response": "Pharmaceutical regulatory submissions and manufacturing compliance follow harmonized ICH M4 eCTD architecture and regional authority regulations.",
+            "key_points": [
+                "eCTD Structure: Module 1 (Regional Admin — FDA Form 356h / EMA Application / CDSCO Form CT-21), Module 2 (QOS & Overviews), Module 3 (CMC Quality 3.2.S & 3.2.P), Module 4 (Nonclinical), Module 5 (Clinical / Bioequivalence).",
+                "Quality & GMP Baseline: Revised Schedule M (India), US 21 CFR 210/211, and EU GMP Vol. 4 require validated Analytical Methods (ICH Q2(R2)), 3 PPQ batches, and ALCOA+ data integrity.",
+                "Bioequivalence & Clinical: Oral immediate-release generics require crossover studies confirming 90% CI of AUC & Cmax within 80.00%–125.00%.",
+            ],
+            "supporting_explanation": "RA π combines pharmaceutical regulatory knowledge with your uploaded product documentation so reviewers verify obligations, evidence, and consistency in one controlled workflow.",
+            "source_documents": ["ICH M4 / Q2(R2) / Q7–Q12 & Regional Health Authority Standards"],
+            "page_and_section_refs": ["eCTD Modules 1–5 & GMP/GCP Frameworks"],
+            "relevant_provisions": ["ICH M4 eCTD", "ICH Q2(R2)", "USFDA / EMA / CDSCO Regulations"],
+            "uncertainty_or_missing": "Upload your specific product dossier files to receive page-cited document analysis.",
+            "suggested_next_action": "Ask a specific regulatory, CMC, GMP, stability, validation, bioequivalence, or RA π workflow question.",
+            "recommended_actions": ["Register target markets in Product Registry", "Map extracted obligations in CTD Dossier"],
+        }
+    return None
+
+
 def _synthesize_local_copilot_response(
     conn: sqlite3.Connection,
     organization_id: str,
@@ -666,8 +863,25 @@ def _synthesize_local_copilot_response(
     real_sources: List[str],
     real_refs: List[str],
 ) -> Dict[str, Any]:
-    """Build a crisp, intent-aware structured answer directly from grounded repository records."""
+    """Build a crisp, intent-aware structured answer from grounded repository records, pharma expertise, or RA π operational help."""
     ql = user_query.lower()
+    if _is_off_topic_query(user_query, bool(chunks or req_summary or con_summary)):
+        return {
+            "direct_response": "I am limited exclusively to Pharmaceutical Industry topics and RA π platform guidance.",
+            "key_points": [
+                "Supported areas: Regulatory Affairs (CDSCO, USFDA, EMA, WHO PQ, MHRA), eCTD Modules 1–5, Quality/CMC, Stability, Impurities/Nitrosamines, GMP, Pharmacovigilance, and Clinical/Bioequivalence.",
+                "Platform support: User administration, Product Registry, Document Repository, Requirements, Evidence Linking, Consistency Checks, Deficiencies, Changes, and Report Exports.",
+                "General topics unrelated to pharmaceuticals, regulatory compliance, or RA π cannot be answered here.",
+            ],
+            "supporting_explanation": "This domain guardrail keeps RA π focused strictly on pharmaceutical regulatory intelligence and controlled dossier workflows.",
+            "source_documents": ["RA π Scope & Guardrail Policy"],
+            "page_and_section_refs": ["Domain Restriction"],
+            "relevant_provisions": ["Pharmaceutical & Regulatory Compliance Only"],
+            "uncertainty_or_missing": "Rephrase your question with pharmaceutical, regulatory, quality, or RA π context.",
+            "suggested_next_action": "Ask about eCTD sections, ICH stability/impurities, GMP compliance, or how to operate any RA π module.",
+            "recommended_actions": ["Ask a pharmaceutical regulatory or CMC question", "Ask how to perform a workflow step in RA π"],
+        }
+
     pending_reqs = [r for r in req_summary if r["review_status"] in ("Pending Review", "Uncertain")]
     accepted_reqs = [r for r in req_summary if r["review_status"] == "Accepted"]
     open_cons = [c for c in con_summary if "Resolved" not in c["investigation_status"]]
@@ -686,6 +900,26 @@ def _synthesize_local_copilot_response(
             (organization_id,),
         ).fetchall()
     ]
+
+    if any(k in ql for k in ("how to", "how do i", "create user", "user account", "login", "sign in")):
+        app_guide = _synthesize_app_guide(ql)
+        if app_guide:
+            return app_guide
+    is_guideline_question = any(
+        k in ql
+        for k in (
+            "what is", "what are", "explain", "outline", "guide me", "tell me about",
+            "ich ", "zone ivb", "zone iv", "nitrosamine", "oos", "capa", "schedule m", "bioequivalence",
+        )
+    )
+    if is_guideline_question:
+        pharma_guide = _synthesize_pharma_domain_answer(ql)
+        if pharma_guide:
+            if chunks:
+                pharma_guide["key_points"] = pharma_guide["key_points"] + _extract_relevant_sentences(user_query, chunks, 2)
+                pharma_guide["source_documents"] = list(dict.fromkeys(pharma_guide["source_documents"] + real_sources))
+                pharma_guide["page_and_section_refs"] = list(dict.fromkeys(pharma_guide["page_and_section_refs"] + real_refs))
+            return pharma_guide
 
     if any(k in ql for k in ("inconsisten", "discrepanc", "mismatch", "conflict")):
         headline = (
@@ -711,32 +945,22 @@ def _synthesize_local_copilot_response(
         explanation = "Obligations flagged Pending Review or Uncertain retain human sign-off gates so automated extraction never self-approves regulatory applicability."
         next_step = "Inspect each Pending item in Requirements and record Accept, Edit, Uncertain, or Reject."
         actions = ["Verify CTD section mapping for Pending Review obligations", "Accept or revise statement wording before dossier readiness check"]
-    elif any(k in ql for k in ("comparison", "update", "guideline", "amendment", "regulatory change")):
-        headline = (
-            f"Found {len(cmp_rows)} tracked regulatory version comparison(s) with highlighted clause modifications."
-            if cmp_rows
-            else "No comparative regulatory publication diffs are currently logged for this organization."
-        )
-        key_points = []
-        for cm in cmp_rows[:3]:
-            key_points.append(f"{cm['publication_title']} ({cm['previous_version']} -> {cm['updated_version']}): {cm['impact_explanation']}")
+    elif any(k in ql for k in ("comparison", "update", "guideline", "amendment", "regulatory change")) and cmp_rows:
+        headline = f"Found {len(cmp_rows)} tracked regulatory version comparison(s) with highlighted clause modifications."
+        key_points = [f"{cm['publication_title']} ({cm['previous_version']} -> {cm['updated_version']}): {cm['impact_explanation']}" for cm in cmp_rows[:3]]
         explanation = "Regulatory change comparisons isolate added, removed, and tightened requirements (such as Zone IVb stability or nitrosamine risk evaluation)."
         next_step = "Review clause diffs in Regulatory Intelligence to verify impact on registered dossiers."
         actions = ["Verify effective dates on modified provisions", "Assess affected products in Change Management"]
-    elif any(k in ql for k in ("deficien", "query", "queries", "authority", "response draft")):
-        headline = (
-            f"Found {len(def_rows)} authority deficiency query/queries requiring tracked response packages."
-            if def_rows
-            else "No open authority deficiency queries match the current filter."
-        )
+    elif any(k in ql for k in ("deficien", "query", "queries", "authority", "response draft")) and def_rows:
+        headline = f"Found {len(def_rows)} authority deficiency query/queries requiring tracked response packages."
         key_points = [
             f"{d['letter_reference']} {d['question_number']} ({d['ctd_section_ref']} · Due {d['due_date']}): {d['question_text'][:170]}"
             for d in def_rows
-        ] or ["Import an authority deficiency letter in Deficiencies & Responses to draft evidence-backed replies."]
+        ]
         explanation = "Each deficiency response should pair retrieved repository evidence with any missing confirmatory stability or risk evaluation documents."
         next_step = "Open Deficiencies & Responses to generate or finalize response text for pending queries."
         actions = ["Attach missing confirmatory documents referenced in queries", "Submit draft responses for RA Head approval"]
-    elif any(k in ql for k in ("gap", "readiness", "missing", "requirement")):
+    elif any(k in ql for k in ("gap", "readiness", "missing", "compliance status")) and (pending_reqs or open_cons or chunks):
         headline = (
             f"Scope summary: {len(accepted_reqs)} accepted & {len(pending_reqs)} pending requirement(s), "
             f"{len(open_cons)} open consistency conflict(s), and {len(def_rows)} tracked authority query/queries."
@@ -751,23 +975,29 @@ def _synthesize_local_copilot_response(
         explanation = "Gaps combine missing CTD supporting modules (e.g., Nitrosamine Step 1 evaluation or bioequivalence documentation), OCR-blocked scanned PDFs, and unresolved specification discrepancies."
         next_step = "Resolve open High-severity consistency findings and upload missing CTD Module 1/3/5 evidence."
         actions = ["Resolve batch size / shelf-life / storage mismatches", "Complete pending reviewer confirmations in Requirements"]
-    else:
+    elif chunks:
         sents = _extract_relevant_sentences(user_query, chunks, 4)
-        headline = (
-            f"Retrieved {len(chunks)} relevant document section(s) matching your query across authorized files."
-            if chunks
-            else "No matching document passages were found under the active filter."
-        )
-        key_points = sents or [
-            f"{r['id']} ({r['suggested_ctd_module']}): {r['requirement_text'][:160]}" for r in req_summary[:3]
-        ] or ["Clear Product or Document filters on the left panel to widen search scope."]
-        explanation = (
-            "Answer synthesized directly from complete sentences extracted from the highest-scoring document pages."
-            if chunks
-            else "Try broadening your selected scope or uploading a searchable file in Document Repository."
-        )
+        headline = f"Retrieved {len(chunks)} relevant document section(s) matching your query across authorized files."
+        key_points = sents or [f"{r['id']} ({r['suggested_ctd_module']}): {r['requirement_text'][:160]}" for r in req_summary[:3]]
+        explanation = "Answer synthesized directly from complete sentences extracted from the highest-scoring document pages."
         next_step = "Inspect the cited pages directly under Document Repository or Evidence & Consistency."
         actions = ["Verify numeric criteria on the cited pages", "Cross-check alignment across CTD Module 3 specs"]
+    else:
+        app_guide = _synthesize_app_guide(ql)
+        if app_guide:
+            return app_guide
+        pharma_guide = _synthesize_pharma_domain_answer(ql)
+        if pharma_guide:
+            return pharma_guide
+        headline = "RA π Assistant supports Pharmaceutical Regulations, CMC/GMP Quality, eCTD Dossiers, and Platform Workflows."
+        key_points = [
+            "Upload product or regulatory documents to receive page-cited repository analysis.",
+            "Ask general pharmaceutical industry questions (ICH guidelines, CDSCO/FDA/EMA rules, Zone IVb stability, nitrosamines, OOS/CAPA, variations, validation).",
+            "Ask how to configure users, products, eCTD mappings, deficiency responses, or exports in RA π.",
+        ]
+        explanation = "No matching uploaded passages were found in the active filter; RA π Assistant can still guide you on global pharmaceutical regulations or app operation."
+        next_step = "Ask any pharmaceutical regulatory/quality question or upload a file in Document Repository."
+        actions = ["Ask about ICH stability, nitrosamines, or Schedule M", "Ask how to register a product or create team users"]
 
     return {
         "direct_response": headline,
@@ -814,15 +1044,33 @@ def run_copilot_rag(
         con_params.append(product_id)
     con_summary = [dict(r) for r in conn.execute(con_sql + " LIMIT 8", tuple(con_params)).fetchall()]
 
+    real_sources = [f"{c['doc_title']} ({c['doc_version']})" for c in chunks]
+    real_refs = [f"{c['doc_title']} · Page {c['page_number']} · {c['section_heading']}" for c in chunks]
+
+    if _is_off_topic_query(user_query, bool(chunks or req_summary or con_summary)):
+        parsed = _synthesize_local_copilot_response(
+            conn, organization_id, user_query, product_id, chunks, req_summary, con_summary, real_sources, real_refs
+        )
+        run_id = _log_ai_run(
+            conn, organization_id, "copilot_rag", "ra-pi-domain-guardrail",
+            "local-guardrail", "success", 1, 0, "", cited_chunks=[],
+        )
+        return {"structured": parsed, "cited_chunks": [], "meta": {"model_used": "ra-pi-domain-guardrail", "execution_mode": "local-guardrail", "ai_run_id": run_id}}
+
     chunk_context = "\n\n".join(
         f"[{c['chunk_id']}] {c['origin_scope']} | {c['doc_title']} ({c['doc_version']}) | Page {c['page_number']} | {c['section_heading']}\n{c['chunk_text'][:550]}"
         for c in chunks
     )
 
     sys_p = (
-        "You are RA π Assistant — a pharmaceutical Regulatory Affairs advisor. Write crystal-clear, concise, scannable answers "
-        "using plain professional language (avoid dense prose paragraphs or invented facts). Never cite document titles/pages absent from context, "
-        "and never declare submissions compliant or approved.\n"
+        "You are RA π Assistant — an authoritative Pharmaceutical Industry Regulatory Affairs, Quality/CMC, GMP, Pharmacovigilance, Clinical/BE Specialist AND RA π Platform Guide.\n"
+        "STRICT TOPIC LIMITATION:\n"
+        "- Answer ONLY questions related to: (1) Pharmaceutical industry (Regulatory Affairs, CDSCO/USFDA/EMA/WHO PQ/MHRA, eCTD Modules 1–5, Quality/CMC, API/Formulation, Stability, Impurities/Nitrosamines, Analytical Validation, GMP/Schedule M, OOS/CAPA, Deviations, Variations/Change Control, Clinical Trials/Bioequivalence, Pharmacovigilance, Labeling/SmPC), (2) Uploaded/indexed dossier context, OR (3) Using RA π platform modules (Sign-In, User Admin, Organization AS WORKSTATION, Products, Sites, Documents, Requirements, Evidence, Consistency, Deficiencies, Workflow, Reports).\n"
+        "- If asked ANY unrelated topic (sports, cooking, entertainment, non-pharma coding homework, politics, trivia), politely refuse in direct_response stating you are limited exclusively to pharmaceutical industry matters and RA π operations.\n"
+        "ACCURACY RULES:\n"
+        "- When uploaded repository chunks exist, prioritize and cite exact retrieved doc titles/pages; never invent uploaded filenames or batch metrics absent from context.\n"
+        "- For general pharmaceutical regulatory or RA π workflow questions with no matching uploaded chunk, give authoritative pharmaceutical/platform guidance and note no company file is cited yet.\n"
+        "- Never declare submissions approved or compliant.\n"
         "Reply ONLY with valid JSON containing ALL keys:\n"
         '{"direct_response": "1-2 clear summary sentences answering the question directly", '
         '"key_points": ["3 to 5 crisp, readable bullet points highlighting exact facts or findings"], '
@@ -834,30 +1082,31 @@ def run_copilot_rag(
     )
     usr_p = (
         f"Question: {user_query}\n"
-        f"Source Filter: {source_filter}\n\n"
+        f"Source Filter: {source_filter}\n"
+        f"RA π Modules: Workspace, Regulatory Hub, Product Registry, Document Repository, CTD Dossier, Requirements, Evidence & Consistency, AI Assistant, Change Management, Deficiencies & Responses, Workflow & User Admin (AS WORKSTATION), Audit & Reports.\n\n"
         f"=== RETRIEVED CHUNKS ===\n{chunk_context or 'No document chunks matched this filter.'}\n\n"
         f"=== TRACKED REQUIREMENTS SNAPSHOT ===\n{json.dumps(req_summary, ensure_ascii=False)[:1500]}\n\n"
         f"=== CONSISTENCY FINDINGS SNAPSHOT ===\n{json.dumps(con_summary, ensure_ascii=False)[:1200]}"
     )
 
     parsed, meta = call_openrouter_json(sys_p, usr_p, max_tokens=2600, temperature=0.15)
-    real_sources = [f"{c['doc_title']} ({c['doc_version']})" for c in chunks]
-    real_refs = [f"{c['doc_title']} · Page {c['page_number']} · {c['section_heading']}" for c in chunks]
 
     if parsed and "raw_text" in parsed and "direct_response" not in parsed:
         raw = str(parsed["raw_text"])
         parsed = {
             "direct_response": raw[:700],
             "key_points": [s.strip() for s in raw.splitlines() if len(s.strip()) > 15][:4],
-            "supporting_explanation": raw[700:1400] or "Synthesized directly from active dossier excerpts and tracked requirements.",
-            "source_documents": list(dict.fromkeys(real_sources)) or ["Active Dossier Records"],
-            "page_and_section_refs": list(dict.fromkeys(real_refs)) or ["Indexed Repository"],
-            "relevant_provisions": [f"{r['id']} ({r['discipline']} / {r['suggested_ctd_module']})" for r in req_summary[:4]] or ["None linked"],
+            "supporting_explanation": raw[700:1400] or "Synthesized from pharmaceutical guidance and active dossier context.",
+            "source_documents": list(dict.fromkeys(real_sources)) or ["Pharmaceutical & Regulatory Guidance"],
+            "page_and_section_refs": list(dict.fromkeys(real_refs)) or ["Indexed Reference"],
+            "relevant_provisions": [f"{r['id']} ({r['discipline']} / {r['suggested_ctd_module']})" for r in req_summary[:4]] or ["General Regulatory Scope"],
             "uncertainty_or_missing": "Human regulatory review required prior to submission decisions.",
-            "suggested_next_action": "Inspect cited pages under Evidence & Consistency.",
-            "recommended_actions": ["Review cited dossier pages", "Verify flagged discrepancies"],
+            "suggested_next_action": "Inspect cited pages or verify against regional authority guidelines.",
+            "recommended_actions": ["Review applicable eCTD module expectations", "Verify product-specific specifications"],
         }
-    elif not parsed or "direct_response" not in parsed:
+    elif not parsed or "direct_response" not in parsed or (
+        "could not retrieve" in str(parsed.get("direct_response", "")).lower()
+    ):
         parsed = _synthesize_local_copilot_response(
             conn, organization_id, user_query, product_id, chunks, req_summary, con_summary, real_sources, real_refs
         )
@@ -866,8 +1115,8 @@ def run_copilot_rag(
             parsed["source_documents"] = list(dict.fromkeys(real_sources))
             parsed["page_and_section_refs"] = list(dict.fromkeys(real_refs))
         elif not parsed.get("source_documents"):
-            parsed["source_documents"] = ["Active Dossier Records"]
-            parsed["page_and_section_refs"] = ["Indexed Repository"]
+            parsed["source_documents"] = ["Pharmaceutical & Regulatory Guidance"]
+            parsed["page_and_section_refs"] = ["Industry Standard / RA π Guide"]
         if not isinstance(parsed.get("key_points"), list):
             parsed["key_points"] = []
         if not isinstance(parsed.get("recommended_actions"), list):

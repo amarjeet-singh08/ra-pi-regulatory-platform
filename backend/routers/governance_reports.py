@@ -137,6 +137,18 @@ def review_change_assessment(change_id: str, payload: ChangeReviewPayload, actor
         return {"updated": True}
 
 
+@router.delete("/changes/{change_id}")
+def delete_change_event(change_id: str, actor: ActorContext = Depends(get_actor)) -> Dict[str, Any]:
+    assert_perm(actor, "change:write")
+    with db_session() as conn:
+        row = row_to_dict(conn.execute("SELECT id, title FROM change_events WHERE id = ? AND organization_id = ?", (change_id, actor.organization_id)).fetchone())
+        if not row:
+            raise HTTPException(status_code=404, detail="Change event not found")
+        conn.execute("DELETE FROM change_events WHERE id = ? AND organization_id = ?", (change_id, actor.organization_id))
+        record_audit_event(conn, actor.organization_id, actor.user_id, actor.full_name, actor.role_name, "CHANGE_DELETED", "change_event", change_id, f"Deleted change event '{row['title']}'.")
+        return {"deleted": True, "id": change_id}
+
+
 # ---------------------------------------------------------------------------
 # Module 10: Deficiency & Response Management
 # ---------------------------------------------------------------------------
@@ -250,6 +262,18 @@ def update_deficiency_query(def_id: str, payload: DeficiencyUpdatePayload, actor
         return {"updated": True}
 
 
+@router.delete("/deficiencies/{def_id}")
+def delete_deficiency_query(def_id: str, actor: ActorContext = Depends(get_actor)) -> Dict[str, Any]:
+    assert_perm(actor, "deficiency:write")
+    with db_session() as conn:
+        row = row_to_dict(conn.execute("SELECT id, letter_reference, question_number FROM deficiency_queries WHERE id = ? AND organization_id = ?", (def_id, actor.organization_id)).fetchone())
+        if not row:
+            raise HTTPException(status_code=404, detail="Deficiency query not found")
+        conn.execute("DELETE FROM deficiency_queries WHERE id = ? AND organization_id = ?", (def_id, actor.organization_id))
+        record_audit_event(conn, actor.organization_id, actor.user_id, actor.full_name, actor.role_name, "DEFICIENCY_DELETED", "deficiency", def_id, f"Deleted deficiency {row['letter_reference']} {row['question_number']}.")
+        return {"deleted": True, "id": def_id}
+
+
 # ---------------------------------------------------------------------------
 # Module 11: Workflow, RBAC Roles & Audit History
 # ---------------------------------------------------------------------------
@@ -336,6 +360,19 @@ def transition_task(task_id: str, payload: TaskTransitionPayload, actor: ActorCo
             )
         record_audit_event(conn, actor.organization_id, actor.user_id, actor.full_name, actor.role_name, "TASK_TRANSITION", "task", task_id, f"Moved task {task_id} from '{t['status']}' -> '{payload.new_status}'.")
         return {"updated": True, "status": payload.new_status}
+
+
+@router.delete("/workflow/tasks/{task_id}")
+def delete_workflow_task(task_id: str, actor: ActorContext = Depends(get_actor)) -> Dict[str, Any]:
+    assert_perm(actor, "requirement:review")
+    with db_session() as conn:
+        row = row_to_dict(conn.execute("SELECT id, title FROM tasks WHERE id = ? AND organization_id = ?", (task_id, actor.organization_id)).fetchone())
+        if not row:
+            raise HTTPException(status_code=404, detail="Task not found")
+        conn.execute("DELETE FROM comments WHERE entity_type = 'task' AND entity_id = ? AND organization_id = ?", (task_id, actor.organization_id))
+        conn.execute("DELETE FROM tasks WHERE id = ? AND organization_id = ?", (task_id, actor.organization_id))
+        record_audit_event(conn, actor.organization_id, actor.user_id, actor.full_name, actor.role_name, "TASK_DELETED", "task", task_id, f"Deleted workflow task '{row['title']}'.")
+        return {"deleted": True, "id": task_id}
 
 
 # ---------------------------------------------------------------------------

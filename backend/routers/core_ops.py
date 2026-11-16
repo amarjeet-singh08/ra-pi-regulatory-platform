@@ -67,6 +67,12 @@ class ResetWorkspacePayload(BaseModel):
     confirm: str
 
 
+class OrganizationUpdatePayload(BaseModel):
+    country: Optional[str] = None
+    environment_label: Optional[str] = None
+    code: Optional[str] = None
+
+
 @router.post("/auth/login")
 def login_user(payload: LoginPayload) -> Dict[str, Any]:
     uname = (payload.username or "").strip()
@@ -274,6 +280,76 @@ def admin_update_user(user_id: str, payload: UserUpdatePayload, actor: ActorCont
         return {"updated": True, "id": user_id}
 
 
+@router.delete("/admin/users/{user_id}")
+def delete_user_account(user_id: str, actor: ActorContext = Depends(get_actor)) -> Dict[str, Any]:
+    if not actor.is_admin:
+        raise HTTPException(status_code=403, detail="Only Administrator can delete user accounts.")
+    if user_id == actor.user_id:
+        raise HTTPException(status_code=400, detail="Cannot delete your own signed-in Administrator account.")
+    with db_session() as conn:
+        u = row_to_dict(conn.execute("SELECT * FROM users WHERE id = ? AND organization_id = ?", (user_id, actor.organization_id)).fetchone())
+        if not u:
+            raise HTTPException(status_code=404, detail="User not found")
+        if u["role_id"] == "ROLE-ADMIN":
+            other_admins = conn.execute("SELECT COUNT(*) FROM users WHERE organization_id = ? AND role_id = 'ROLE-ADMIN' AND id != ? AND is_active = 1", (actor.organization_id, user_id)).fetchone()[0]
+            if other_admins == 0:
+                raise HTTPException(status_code=400, detail="At least one active Administrator account is required.")
+        conn.execute("UPDATE tasks SET assigned_to_user_id = ? WHERE assigned_to_user_id = ? AND organization_id = ?", (actor.user_id, user_id, actor.organization_id))
+        conn.execute("UPDATE reviews SET reviewer_user_id = NULL WHERE reviewer_user_id = ? AND organization_id = ?", (user_id, actor.organization_id))
+        conn.execute("UPDATE approvals SET approver_user_id = NULL WHERE approver_user_id = ? AND organization_id = ?", (user_id, actor.organization_id))
+        conn.execute("UPDATE copilot_conversations SET user_id = ? WHERE user_id = ? AND organization_id = ?", (actor.user_id, user_id, actor.organization_id))
+        conn.execute("DELETE FROM users WHERE id = ? AND organization_id = ?", (user_id, actor.organization_id))
+        record_audit_event(
+            conn,
+            actor.organization_id,
+            actor.user_id,
+            actor.full_name,
+            actor.role_name,
+            "USER_DELETED",
+            "user",
+            user_id,
+            f"Deleted user account '{u['username']}'.",
+        )
+        return {"deleted": True, "id": user_id}
+
+
+@router.get("/admin/organization")
+def get_organization_profile(actor: ActorContext = Depends(get_actor)) -> Dict[str, Any]:
+    with db_session() as conn:
+        org = row_to_dict(conn.execute("SELECT id, name, code, country, environment_label, created_at FROM organizations WHERE id = ?", (actor.organization_id,)).fetchone())
+        return {"organization": org, "developer_organization": "AS WORKSTATION"}
+
+
+@router.patch("/admin/organization")
+def update_organization_profile(payload: OrganizationUpdatePayload, actor: ActorContext = Depends(get_actor)) -> Dict[str, Any]:
+    if not actor.is_admin:
+        raise HTTPException(status_code=403, detail="Only Administrator can update AS WORKSTATION organization profile.")
+    with db_session() as conn:
+        org = row_to_dict(conn.execute("SELECT * FROM organizations WHERE id = ?", (actor.organization_id,)).fetchone())
+        if not org:
+            raise HTTPException(status_code=404, detail="Organization not found")
+        next_country = (payload.country if payload.country is not None else org["country"]).strip() or org["country"]
+        next_env = (payload.environment_label if payload.environment_label is not None else org["environment_label"]).strip() or org["environment_label"]
+        next_code = (payload.code if payload.code is not None else org["code"]).strip() or org["code"]
+        conn.execute(
+            "UPDATE organizations SET country = ?, environment_label = ?, code = ? WHERE id = ?",
+            (next_country, next_env, next_code, actor.organization_id),
+        )
+        record_audit_event(
+            conn,
+            actor.organization_id,
+            actor.user_id,
+            actor.full_name,
+            actor.role_name,
+            "ORGANIZATION_UPDATED",
+            "organization",
+            actor.organization_id,
+            f"Updated AS WORKSTATION organization settings (region={next_country}, env={next_env}).",
+        )
+        updated = row_to_dict(conn.execute("SELECT id, name, code, country, environment_label, created_at FROM organizations WHERE id = ?", (actor.organization_id,)).fetchone())
+        return {"updated": True, "organization": updated, "developer_organization": "AS WORKSTATION"}
+
+
 @router.post("/admin/reset-workspace")
 def admin_reset_workspace(payload: ResetWorkspacePayload, actor: ActorContext = Depends(get_actor)) -> Dict[str, Any]:
     if not actor.is_admin:
@@ -315,12 +391,24 @@ def shell_bootstrap(
 ) -> Dict[str, Any]:
     actor = resolve_optional_actor(authorization=authorization, token_param=token, x_org_id=x_org_id)
     with db_session() as conn:
-        orgs = rows_to_dicts(conn.execute("SELECT id, name, code, country, environment_label FROM organizations ORDER BY id").fetchall())
+        orgs = rows_to_dicts(conn.execute("SELECT id, name, code, country, environment_label FROM organizations WHERE id = 'ORG-001' ORDER BY id").fetchall())
+        login_users = rows_to_dicts(
+            conn.execute(
+                """
+                SELECT id, organization_id, username, full_name
+                FROM users
+                WHERE is_active = 1 AND organization_id = 'ORG-001'
+                ORDER BY CASE WHEN role_id = 'ROLE-ADMIN' THEN 0 ELSE 1 END, full_name ASC
+                """
+            ).fetchall()
+        )
         if not actor:
             return {
                 "authenticated": False,
                 "actor": None,
+                "developer_organization": "AS WORKSTATION",
                 "organizations": orgs,
+                "login_users": login_users,
                 "users": [],
                 "notifications": {"open_tasks": 0, "deadlines": [], "alerts": []},
                 "runtime": settings.get_safe_status(),
@@ -359,7 +447,9 @@ def shell_bootstrap(
                 "is_admin": actor.is_admin,
                 "permissions": actor.permissions,
             },
+            "developer_organization": "AS WORKSTATION",
             "organizations": orgs,
+            "login_users": login_users,
             "users": [],
             "notifications": {
                 "open_tasks": open_tasks,
@@ -704,6 +794,44 @@ def add_product_registration(product_id: str, payload: RegistrationPayload, acto
         return {"id": rid}
 
 
+@router.delete("/products/{product_id}")
+def delete_product(product_id: str, actor: ActorContext = Depends(get_actor)) -> Dict[str, Any]:
+    assert_perm(actor, "product:write")
+    with db_session() as conn:
+        prod = row_to_dict(conn.execute("SELECT id, product_name FROM products WHERE id = ? AND organization_id = ?", (product_id, actor.organization_id)).fetchone())
+        if not prod:
+            raise HTTPException(status_code=404, detail="Product not found")
+        conn.execute("DELETE FROM products WHERE id = ? AND organization_id = ?", (product_id, actor.organization_id))
+        record_audit_event(conn, actor.organization_id, actor.user_id, actor.full_name, actor.role_name, "PRODUCT_DELETED", "product", product_id, f"Deleted product '{prod['product_name']}' ({product_id}).")
+        return {"deleted": True, "id": product_id}
+
+
+@router.delete("/products/sites/{site_id}")
+def delete_manufacturing_site(site_id: str, actor: ActorContext = Depends(get_actor)) -> Dict[str, Any]:
+    assert_perm(actor, "product:write")
+    with db_session() as conn:
+        site = row_to_dict(conn.execute("SELECT id, name FROM manufacturing_sites WHERE id = ? AND organization_id = ?", (site_id, actor.organization_id)).fetchone())
+        if not site:
+            raise HTTPException(status_code=404, detail="Manufacturing site not found")
+        conn.execute("UPDATE products SET manufacturing_site_id = NULL WHERE manufacturing_site_id = ? AND organization_id = ?", (site_id, actor.organization_id))
+        conn.execute("DELETE FROM product_manufacturing_links WHERE site_id = ? AND organization_id = ?", (site_id, actor.organization_id))
+        conn.execute("DELETE FROM manufacturing_sites WHERE id = ? AND organization_id = ?", (site_id, actor.organization_id))
+        record_audit_event(conn, actor.organization_id, actor.user_id, actor.full_name, actor.role_name, "SITE_DELETED", "manufacturing_site", site_id, f"Deleted manufacturing site '{site['name']}'.")
+        return {"deleted": True, "id": site_id}
+
+
+@router.delete("/products/{product_id}/registrations/{reg_id}")
+def delete_product_registration(product_id: str, reg_id: str, actor: ActorContext = Depends(get_actor)) -> Dict[str, Any]:
+    assert_perm(actor, "product:write")
+    with db_session() as conn:
+        row = row_to_dict(conn.execute("SELECT id, dossier_ref FROM product_registrations WHERE id = ? AND product_id = ? AND organization_id = ?", (reg_id, product_id, actor.organization_id)).fetchone())
+        if not row:
+            raise HTTPException(status_code=404, detail="Registration not found")
+        conn.execute("DELETE FROM product_registrations WHERE id = ? AND organization_id = ?", (reg_id, actor.organization_id))
+        record_audit_event(conn, actor.organization_id, actor.user_id, actor.full_name, actor.role_name, "REGISTRATION_DELETED", "registration", reg_id, f"Deleted registration {row['dossier_ref']}.")
+        return {"deleted": True, "id": reg_id}
+
+
 # ---------------------------------------------------------------------------
 # Module 03: Regulatory Intelligence Hub
 # ---------------------------------------------------------------------------
@@ -823,6 +951,18 @@ def summarize_publication(pub_id: str, actor: ActorContext = Depends(get_actor))
         vers = rows_to_dicts(conn.execute("SELECT full_text FROM regulatory_versions WHERE publication_id = ? ORDER BY is_current DESC", (pub_id,)).fetchall())
         text = vers[0]["full_text"] if vers else pub["summary"]
         return summarize_regulatory_text(conn, actor.organization_id, pub["title"], text)
+
+
+@router.delete("/regulatory/publications/{pub_id}")
+def delete_regulatory_publication(pub_id: str, actor: ActorContext = Depends(get_actor)) -> Dict[str, Any]:
+    assert_perm(actor, "document:write")
+    with db_session() as conn:
+        pub = row_to_dict(conn.execute("SELECT id, title FROM regulatory_publications WHERE id = ? AND organization_id = ?", (pub_id, actor.organization_id)).fetchone())
+        if not pub:
+            raise HTTPException(status_code=404, detail="Regulatory publication not found")
+        conn.execute("DELETE FROM regulatory_publications WHERE id = ? AND organization_id = ?", (pub_id, actor.organization_id))
+        record_audit_event(conn, actor.organization_id, actor.user_id, actor.full_name, actor.role_name, "PUBLICATION_DELETED", "publication", pub_id, f"Deleted regulatory publication '{pub['title']}'.")
+        return {"deleted": True, "id": pub_id}
 
 
 # ---------------------------------------------------------------------------
@@ -1072,6 +1212,29 @@ async def upload_new_document_version(
                 )
         record_audit_event(conn, actor.organization_id, actor.user_id, actor.full_name, actor.role_name, "DOCUMENT_VERSION_CREATED", "document", doc_id, f"Created {new_ver} for '{doc['title']}': {change_summary}.")
         return {"document_id": doc_id, "new_version": new_ver, "status": doc_status, "processing": proc}
+
+
+@router.delete("/documents/{doc_id}")
+def delete_document(doc_id: str, actor: ActorContext = Depends(get_actor)) -> Dict[str, Any]:
+    assert_perm(actor, "document:write")
+    with db_session() as conn:
+        doc = row_to_dict(conn.execute("SELECT id, title FROM documents WHERE id = ? AND organization_id = ?", (doc_id, actor.organization_id)).fetchone())
+        if not doc:
+            raise HTTPException(status_code=404, detail="Document not found")
+        versions = rows_to_dicts(conn.execute("SELECT storage_path FROM document_versions WHERE document_id = ? AND organization_id = ?", (doc_id, actor.organization_id)).fetchall())
+        conn.execute("DELETE FROM documents WHERE id = ? AND organization_id = ?", (doc_id, actor.organization_id))
+        record_audit_event(conn, actor.organization_id, actor.user_id, actor.full_name, actor.role_name, "DOCUMENT_DELETED", "document", doc_id, f"Deleted document '{doc['title']}' ({doc_id}).")
+    base_dir = settings.upload_dir.resolve()
+    for v in versions:
+        sp = (v.get("storage_path") or "").strip()
+        if sp:
+            try:
+                p = Path(sp).resolve()
+                if p.is_relative_to(base_dir) and p.is_file():
+                    p.unlink()
+            except Exception:
+                pass
+    return {"deleted": True, "id": doc_id}
 
 
 # ---------------------------------------------------------------------------

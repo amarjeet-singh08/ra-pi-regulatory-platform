@@ -9,11 +9,11 @@ import { useSession } from "@/lib/session";
 
 const SUGGESTED_PROMPTS = [
   "Summarize requirements and open compliance gaps for the selected product.",
-  "Find analytical validation documents and acceptance criteria.",
+  "Explain ICH Q1A(R2) Zone IVb stability and CTD Module 3.2.P.8 expectations.",
+  "Outline the 3-step ICH M7 Nitrosamine risk assessment and CAPA handling.",
   "List inconsistencies across documents in the active dossier.",
-  "Summarize comparative updates across imported regulatory texts.",
-  "Which requirements are still awaiting reviewer verification?",
-  "Draft an initial response summary for open authority queries.",
+  "How do I register a product, create users, and export PDF/Excel reports in RA π?",
+  "Draft an initial response summary for open authority deficiency queries.",
 ];
 
 export default function CopilotPage() {
@@ -84,6 +84,15 @@ export default function CopilotPage() {
     pushToast("info", "Conversation cleared.");
   };
 
+  const deleteConversation = async () => {
+    if (!activeConvId || !window.confirm("Delete this consultation thread?")) return;
+    await apiFetch(`/api/copilot/conversations/${activeConvId}?delete_thread=true`, { method: "DELETE" });
+    setMessages([]);
+    setActiveConvId("");
+    pushToast("success", "Thread deleted.");
+    await loadConversations();
+  };
+
   const askQuestion = async (qText?: string) => {
     const question = (qText ?? input).trim();
     if (!question || sending) return;
@@ -145,17 +154,18 @@ export default function CopilotPage() {
         <div>
           <div className="sap-breadcrumb"><span>RA π</span> <span>/</span> <strong>RA π Assistant</strong></div>
           <h1 className="sap-page-title">RA π Assistant</h1>
-          <p className="sap-page-desc">Document-grounded regulatory analysis and citations.</p>
+          <p className="sap-page-desc">Pharmaceutical regulatory, quality/CMC, eCTD dossier, and RA π workflow advisor.</p>
         </div>
         <div className="sap-btn-wrap">
-          <button type="button" className="sap-btn" onClick={clearConversation} disabled={!activeConvId}><Trash2 size={13} /> Clear Thread</button>
+          <button type="button" className="sap-btn" onClick={clearConversation} disabled={!activeConvId}>Clear Messages</button>
+          <button type="button" className="sap-btn sap-btn-danger" onClick={deleteConversation} disabled={!activeConvId}><Trash2 size={13} /> Delete Thread</button>
           {can("ai:use") && (
             <button type="button" className="sap-btn sap-btn-primary" onClick={newConversation}><Plus size={13} /> New Thread</button>
           )}
         </div>
       </div>
 
-      <SectionHint text="Narrow product or document filters on the left for sharper citations, then press Enter to ask." />
+      <SectionHint text="Ask about uploaded dossiers, global pharmaceutical compliance (CDSCO/FDA/EMA/ICH/GMP/PV), or RA π workflows." />
 
       <div className="sap-chat-shell">
         {/* Left Independent Context & Thread History Rail */}

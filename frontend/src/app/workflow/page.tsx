@@ -2,7 +2,7 @@
 
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { CheckSquare, Eye, EyeOff, KeyRound, Plus, ShieldCheck, UserPlus, Users } from "lucide-react";
+import { CheckSquare, Eye, EyeOff, KeyRound, Plus, ShieldCheck, Trash2, UserPlus, Users } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { FormField, SectionHint } from "@/components/FormHelpers";
 import { useSession } from "@/lib/session";
@@ -252,6 +252,24 @@ function WorkflowInner() {
                             <div style={{ display: "flex", gap: 4 }}>
                               {can("requirement:review") && <button type="button" className="sap-btn sap-btn-sm" onClick={() => moveTask(t.id, "In Progress")}>Start</button>}
                               {can("workflow:approve") && <button type="button" className="sap-btn sap-btn-sm sap-btn-primary" onClick={() => moveTask(t.id, "Completed")}>Approve</button>}
+                              {can("requirement:review") && (
+                                <button
+                                  type="button"
+                                  className="sap-btn sap-btn-sm sap-btn-danger"
+                                  onClick={async () => {
+                                    if (!window.confirm(`Delete workflow task '${t.title}'?`)) return;
+                                    try {
+                                      await apiFetch(`/api/workflow/tasks/${t.id}`, { method: "DELETE" });
+                                      pushToast("success", `Deleted task ${t.id}.`);
+                                      await loadAll();
+                                    } catch (err: any) {
+                                      pushToast("error", err.message);
+                                    }
+                                  }}
+                                >
+                                  <Trash2 size={12} /> Delete
+                                </button>
+                              )}
                             </div>
                           </td>
                         )}
@@ -371,6 +389,22 @@ function WorkflowInner() {
                           </button>
                           <button type="button" className="sap-btn sap-btn-sm" onClick={() => toggleUserActive(u)}>
                             {u.is_active ? "Deactivate" : "Activate"}
+                          </button>
+                          <button
+                            type="button"
+                            className="sap-btn sap-btn-sm sap-btn-danger"
+                            onClick={async () => {
+                              if (!window.confirm(`Delete user account '${u.username}'?`)) return;
+                              try {
+                                await apiFetch(`/api/admin/users/${u.id}`, { method: "DELETE" });
+                                pushToast("success", `Deleted user '${u.username}'.`);
+                                await loadAll();
+                              } catch (err: any) {
+                                pushToast("error", err.message);
+                              }
+                            }}
+                          >
+                            <Trash2 size={12} /> Delete
                           </button>
                         </div>
                       </td>

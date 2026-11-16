@@ -3,7 +3,7 @@
 import json
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
 from backend.db.database import db_session, new_id, record_audit_event, row_to_dict, rows_to_dicts, utc_now
@@ -147,6 +147,19 @@ def review_requirement(req_id: str, payload: ReqReviewPayload, actor: ActorConte
         return {"updated": True, "review_status": status_val}
 
 
+@router.delete("/requirements/{req_id}")
+def delete_requirement(req_id: str, actor: ActorContext = Depends(get_actor)) -> Dict[str, Any]:
+    assert_perm(actor, "requirement:review")
+    with db_session() as conn:
+        row = row_to_dict(conn.execute("SELECT id, requirement_text FROM requirements WHERE id = ? AND organization_id = ?", (req_id, actor.organization_id)).fetchone())
+        if not row:
+            raise HTTPException(status_code=404, detail="Requirement not found")
+        conn.execute("DELETE FROM reviews WHERE entity_type = 'requirement' AND entity_id = ? AND organization_id = ?", (req_id, actor.organization_id))
+        conn.execute("DELETE FROM requirements WHERE id = ? AND organization_id = ?", (req_id, actor.organization_id))
+        record_audit_event(conn, actor.organization_id, actor.user_id, actor.full_name, actor.role_name, "REQUIREMENT_DELETED", "requirement", req_id, f"Deleted requirement '{row['requirement_text'][:80]}'.")
+        return {"deleted": True, "id": req_id}
+
+
 # ---------------------------------------------------------------------------
 # Module 07: AI Evidence Intelligence & Cross-Document Consistency
 # ---------------------------------------------------------------------------
@@ -246,6 +259,18 @@ def update_evidence_status(evd_id: str, payload: UpdateEvidencePayload, actor: A
         return {"updated": True}
 
 
+@router.delete("/evidence/{evd_id}")
+def delete_evidence_match(evd_id: str, actor: ActorContext = Depends(get_actor)) -> Dict[str, Any]:
+    assert_perm(actor, "evidence:review")
+    with db_session() as conn:
+        row = row_to_dict(conn.execute("SELECT id, matched_doc_title FROM evidence_matches WHERE id = ? AND organization_id = ?", (evd_id, actor.organization_id)).fetchone())
+        if not row:
+            raise HTTPException(status_code=404, detail="Evidence record not found")
+        conn.execute("DELETE FROM evidence_matches WHERE id = ? AND organization_id = ?", (evd_id, actor.organization_id))
+        record_audit_event(conn, actor.organization_id, actor.user_id, actor.full_name, actor.role_name, "EVIDENCE_DELETED", "evidence_match", evd_id, f"Deleted evidence record {evd_id} ({row['matched_doc_title']}).")
+        return {"deleted": True, "id": evd_id}
+
+
 @router.get("/consistency")
 def list_consistency_findings(product_id: str = "", actor: ActorContext = Depends(get_actor)) -> Dict[str, Any]:
     with db_session() as conn:
@@ -298,6 +323,18 @@ def update_consistency_finding(finding_id: str, payload: UpdateConsistencyPayloa
         )
         record_audit_event(conn, actor.organization_id, actor.user_id, actor.full_name, actor.role_name, "CONSISTENCY_UPDATED", "consistency_finding", finding_id, f"Updated finding {finding_id} to '{payload.investigation_status}'.")
         return {"updated": True}
+
+
+@router.delete("/consistency/{finding_id}")
+def delete_consistency_finding(finding_id: str, actor: ActorContext = Depends(get_actor)) -> Dict[str, Any]:
+    assert_perm(actor, "evidence:review")
+    with db_session() as conn:
+        row = row_to_dict(conn.execute("SELECT id, attribute_category FROM consistency_findings WHERE id = ? AND organization_id = ?", (finding_id, actor.organization_id)).fetchone())
+        if not row:
+            raise HTTPException(status_code=404, detail="Consistency finding not found")
+        conn.execute("DELETE FROM consistency_findings WHERE id = ? AND organization_id = ?", (finding_id, actor.organization_id))
+        record_audit_event(conn, actor.organization_id, actor.user_id, actor.full_name, actor.role_name, "CONSISTENCY_DELETED", "consistency_finding", finding_id, f"Deleted consistency finding {finding_id} ({row['attribute_category']}).")
+        return {"deleted": True, "id": finding_id}
 
 
 # ---------------------------------------------------------------------------
@@ -354,11 +391,18 @@ def get_copilot_messages(conv_id: str, actor: ActorContext = Depends(get_actor))
 
 
 @router.delete("/copilot/conversations/{conv_id}")
-def clear_copilot_conversation(conv_id: str, actor: ActorContext = Depends(get_actor)) -> Dict[str, Any]:
+def clear_copilot_conversation(
+    conv_id: str,
+    delete_thread: bool = Query(default=False),
+    actor: ActorContext = Depends(get_actor),
+) -> Dict[str, Any]:
     with db_session() as conn:
         if not conn.execute("SELECT id FROM copilot_conversations WHERE id = ? AND organization_id = ?", (conv_id, actor.organization_id)).fetchone():
             raise HTTPException(status_code=404, detail="Conversation not found")
         conn.execute("DELETE FROM copilot_messages WHERE conversation_id = ?", (conv_id,))
+        if delete_thread:
+            conn.execute("DELETE FROM copilot_conversations WHERE id = ? AND organization_id = ?", (conv_id, actor.organization_id))
+            return {"deleted": True, "id": conv_id}
         return {"cleared": True}
 
 

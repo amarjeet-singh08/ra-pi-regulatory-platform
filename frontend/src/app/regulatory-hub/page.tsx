@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { ExternalLink, GitCompareArrows, Plus, RefreshCw, Sparkles, X } from "lucide-react";
+import { ExternalLink, GitCompareArrows, Plus, RefreshCw, Sparkles, Trash2, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { FormField, SectionHint } from "@/components/FormHelpers";
 import { useSession } from "@/lib/session";
@@ -247,15 +247,36 @@ export default function RegulatoryHubPage() {
                     </span>
                   </td>
                   {can("ai:use") && (
-                    <td>
-                      <button
-                        type="button"
-                        className="sap-btn sap-btn-sm sap-btn-primary"
-                        disabled={busyAction === "compare"}
-                        onClick={(e) => { e.stopPropagation(); openPublication(pub.id).then(() => runChangeDetection(pub.id)); }}
-                      >
-                        <GitCompareArrows size={12} /> Compare
-                      </button>
+                    <td style={{ whiteSpace: "nowrap" }}>
+                      <div style={{ display: "flex", gap: 6 }}>
+                        <button
+                          type="button"
+                          className="sap-btn sap-btn-sm sap-btn-primary"
+                          disabled={busyAction === "compare"}
+                          onClick={(e) => { e.stopPropagation(); openPublication(pub.id).then(() => runChangeDetection(pub.id)); }}
+                        >
+                          <GitCompareArrows size={12} /> Compare
+                        </button>
+                        {can("document:write") && (
+                          <button
+                            type="button"
+                            className="sap-btn sap-btn-sm sap-btn-danger"
+                            onClick={async (e) => {
+                              e.stopPropagation();
+                              if (!window.confirm(`Delete regulatory publication '${pub.title}'?`)) return;
+                              try {
+                                await apiFetch(`/api/regulatory/publications/${pub.id}`, { method: "DELETE" });
+                                pushToast("success", `Deleted '${pub.title}'.`);
+                                await loadHub();
+                              } catch (err: any) {
+                                pushToast("error", err.message);
+                              }
+                            }}
+                          >
+                            <Trash2 size={12} /> Delete
+                          </button>
+                        )}
+                      </div>
                     </td>
                   )}
                 </tr>

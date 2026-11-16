@@ -46,7 +46,7 @@ export default function WorkspacePage() {
           </div>
           <h1 className="sap-page-title">Regulatory Operations Workspace</h1>
           <p className="sap-page-desc">
-            Signed in as <strong>{bootstrap?.actor?.full_name || "Workspace User"}</strong> · {bootstrap?.actor?.role_name || "Role"} · Local Workspace Overview
+            {bootstrap?.actor?.full_name || "User"} · {bootstrap?.actor?.role_name || "Role"} · {bootstrap?.developer_organization || "AS WORKSTATION"}
           </p>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -76,37 +76,37 @@ export default function WorkspacePage() {
       <SectionHint
         text={
           isBlankWorkspace
-            ? "Your workspace starts completely clean with zero default sample data. Follow the 5 lifecycle steps below to register products, upload local documents, map CTD modules, and export reports."
-            : "Click any lifecycle step, metric tile, or table row below to jump directly to regulatory operations."
+            ? "Follow Steps 01–05 to register pharmaceutical products, upload dossier files, align eCTD sections, verify compliance, and export reports."
+            : "Select any lifecycle step, KPI tile, or table item to open the corresponding module."
         }
       />
 
       {/* SAP Fiori Launchpad 5-Step Workflow Guide */}
       <div className="sap-launchpad-flow" role="region" aria-label="Regulatory Dossier Lifecycle">
         <button type="button" className="sap-launchpad-step" onClick={() => router.push("/products")}>
-          <span className="sap-launchpad-num">01 · Product Registry</span>
+          <span className="sap-launchpad-num">01 · Portfolio</span>
           <span className="sap-launchpad-title">Products &amp; Sites</span>
-          <span className="sap-launchpad-desc">Register product ID, API manufacturer, site &amp; target markets.</span>
+          <span className="sap-launchpad-desc">Register dosage forms, APIs, manufacturing sites &amp; target markets.</span>
         </button>
         <button type="button" className="sap-launchpad-step" style={{ borderTopColor: "#107E3E" }} onClick={() => router.push("/documents")}>
-          <span className="sap-launchpad-num" style={{ color: "#107E3E" }}>02 · Local Vault</span>
+          <span className="sap-launchpad-num" style={{ color: "#107E3E" }}>02 · Dossier Vault</span>
           <span className="sap-launchpad-title">Upload Documents</span>
-          <span className="sap-launchpad-desc">Securely store PDF, DOCX, XLSX, CSV &amp; artwork locally with SHA-256.</span>
+          <span className="sap-launchpad-desc">Index CoAs, stability reports, BMRs, SmPCs &amp; specifications.</span>
         </button>
         <button type="button" className="sap-launchpad-step" style={{ borderTopColor: "#1B365D" }} onClick={() => router.push("/ctd")}>
-          <span className="sap-launchpad-num" style={{ color: "#1B365D" }}>03 · Dossier Structure</span>
+          <span className="sap-launchpad-num" style={{ color: "#1B365D" }}>03 · eCTD Structure</span>
           <span className="sap-launchpad-title">CTD Modules 1–5</span>
-          <span className="sap-launchpad-desc">Configure regional Module 1 and link uploaded technical files.</span>
+          <span className="sap-launchpad-desc">Configure regional Module 1 and assign dossier documentation.</span>
         </button>
         <button type="button" className="sap-launchpad-step" style={{ borderTopColor: "#B45309" }} onClick={() => router.push("/requirements")}>
-          <span className="sap-launchpad-num" style={{ color: "#B45309" }}>04 · Obligations &amp; QA</span>
+          <span className="sap-launchpad-num" style={{ color: "#B45309" }}>04 · Compliance QA</span>
           <span className="sap-launchpad-title">Rules &amp; Evidence</span>
-          <span className="sap-launchpad-desc">Extract requirements, trace evidence citations &amp; check consistency.</span>
+          <span className="sap-launchpad-desc">Review obligations, verify citations &amp; check dossier consistency.</span>
         </button>
         <button type="button" className="sap-launchpad-step" style={{ borderTopColor: "#0F766E" }} onClick={() => router.push("/reports")}>
-          <span className="sap-launchpad-num" style={{ color: "#0F766E" }}>05 · Package Export</span>
+          <span className="sap-launchpad-num" style={{ color: "#0F766E" }}>05 · Submissions</span>
           <span className="sap-launchpad-title">PDF &amp; Excel Reports</span>
-          <span className="sap-launchpad-desc">Export compliance packages with direct document download links.</span>
+          <span className="sap-launchpad-desc">Export compliance summaries with direct source document links.</span>
         </button>
       </div>
 

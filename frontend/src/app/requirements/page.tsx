@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Check, Edit, HelpCircle, RotateCcw, Sparkles, XCircle } from "lucide-react";
+import { Check, Edit, HelpCircle, RotateCcw, Sparkles, Trash2, XCircle } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { FormField, SectionHint } from "@/components/FormHelpers";
 import { useSession } from "@/lib/session";
@@ -284,6 +284,22 @@ export default function RequirementsPage() {
                 <button type="button" className="sap-btn" onClick={() => submitDecision("Uncertain")}><HelpCircle size={13} /> Uncertain</button>
                 <button type="button" className="sap-btn" onClick={() => submitDecision("Request Reassessment")}><RotateCcw size={13} /> Reassess</button>
                 <button type="button" className="sap-btn" style={{ color: "#BB0000" }} onClick={() => submitDecision("Rejected")}><XCircle size={13} /> Reject</button>
+                <button
+                  type="button"
+                  className="sap-btn sap-btn-danger"
+                  onClick={async () => {
+                    if (!selected || !window.confirm(`Delete requirement '${selected.id}'?`)) return;
+                    try {
+                      await apiFetch(`/api/requirements/${selected.id}`, { method: "DELETE" });
+                      pushToast("success", `Deleted ${selected.id}.`);
+                      await loadReqs();
+                    } catch (err: any) {
+                      pushToast("error", err.message);
+                    }
+                  }}
+                >
+                  <Trash2 size={13} /> Delete
+                </button>
               </div>
             )}
           </section>

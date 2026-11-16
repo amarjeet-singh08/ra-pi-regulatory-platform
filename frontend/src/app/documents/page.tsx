@@ -2,7 +2,7 @@
 
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { AlertCircle, CheckCircle2, Download, ExternalLink, FileUp, GitBranch, Search } from "lucide-react";
+import { AlertCircle, CheckCircle2, Download, ExternalLink, FileUp, GitBranch, Search, Trash2 } from "lucide-react";
 import { apiFetch, resolveApiUrl } from "@/lib/api";
 import { FormField, SectionHint } from "@/components/FormHelpers";
 import { useSession } from "@/lib/session";
@@ -102,6 +102,21 @@ function DocumentsInner() {
     }
   };
 
+  const handleDeleteDocument = async (docId: string, docTitle: string) => {
+    if (!window.confirm(`Delete document '${docTitle}' and all indexed versions?`)) return;
+    try {
+      await apiFetch(`/api/documents/${docId}`, { method: "DELETE" });
+      pushToast("success", `Deleted '${docTitle}'.`);
+      if (selectedId === docId) {
+        setSelectedId("");
+        setDetail(null);
+      }
+      await loadDocs();
+    } catch (err: any) {
+      pushToast("error", err.message);
+    }
+  };
+
   const stages = (() => {
     try { return JSON.parse(detail?.extraction?.pipeline_stages_json || "[]"); } catch { return []; }
   })();
@@ -120,7 +135,7 @@ function DocumentsInner() {
             <span>RA π</span> <span>/</span> <strong>Document Repository</strong>
           </div>
           <h1 className="sap-page-title">Document Repository</h1>
-          <p className="sap-page-desc">Controlled technical and regulatory files stored locally with version control.</p>
+          <p className="sap-page-desc">Controlled CMC, clinical, stability, and regulatory dossier files with version tracking.</p>
         </div>
         {can("document:write") && (
           <button type="button" className={`sap-btn ${showUpload ? "" : "sap-btn-primary"}`} onClick={() => setShowUpload((s) => !s)}>
@@ -129,19 +144,19 @@ function DocumentsInner() {
         )}
       </div>
 
-      <SectionHint text="Uploaded files are saved locally for instant viewing, version tracking, and direct download from reports." />
+      <SectionHint text="Upload pharmaceutical files for text indexing, inline viewing, and clickable links in PDF/Excel reports." />
 
       {can("document:write") && showUpload && (
         <section className="sap-panel">
           <div className="sap-panel-hdr">
             <h2 className="sap-panel-title"><FileUp size={14} style={{ verticalAlign: "text-bottom", marginRight: 6 }} />Upload Document</h2>
-            <span className="sap-badge sap-badge-info">Saved Locally · Searchable &amp; Linkable</span>
+            <span className="sap-badge sap-badge-info">Controlled Vault · Versioned</span>
           </div>
           <form onSubmit={handleUpload} className="sap-panel-body">
             <div className="sap-vstack">
               <div className="sap-form-section">
                 <div className="sap-form-grid">
-                  <FormField label="Document File" required hint="Supported: PDF, DOCX, XLSX, CSV, TXT, PNG, JPG · Max 25 MB · Magic-byte verified & SHA-256 secured locally." fullWidth>
+                  <FormField label="Document File" required hint="PDF, DOCX, XLSX, CSV, TXT, PNG, JPG · Max 25 MB · SHA-256 verified." fullWidth>
                     <div className="sap-dropzone">
                       <input type="file" accept=".pdf,.docx,.xlsx,.xls,.csv,.txt,.png,.jpg,.jpeg" onChange={(e) => setFile(e.target.files?.[0] || null)} />
                     </div>
@@ -168,7 +183,7 @@ function DocumentsInner() {
               <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
                 <button type="button" className="sap-btn" onClick={() => setShowUpload(false)}>Cancel</button>
                 <button type="submit" className="sap-btn sap-btn-primary" disabled={!file || uploading}>
-                  {uploading ? "Saving & Processing..." : "Save Locally & Index"}
+                  {uploading ? "Uploading & Indexing..." : "Upload & Index"}
                 </button>
               </div>
             </div>
@@ -239,6 +254,11 @@ function DocumentsInner() {
                     <Download size={12} /> Download
                   </a>
                 )}
+                {can("document:write") && (
+                  <button type="button" className="sap-btn sap-btn-sm sap-btn-danger" onClick={() => handleDeleteDocument(detail.document.id, detail.document.title)}>
+                    <Trash2 size={12} /> Delete
+                  </button>
+                )}
               </div>
             </div>
 
@@ -268,7 +288,7 @@ function DocumentsInner() {
                       </button>
                     </div>
                     <span className="sap-field-hint">
-                      {detail.document.has_stored_file ? "Stored locally on disk" : "Generated text summary"}
+                      {detail.document.has_stored_file ? "Controlled repository file" : "Generated text summary"}
                     </span>
                   </div>
 
@@ -295,7 +315,7 @@ function DocumentsInner() {
                       return (
                         <div style={{ border: "1px solid #E2E8F0", borderRadius: 6, padding: 16, background: "#F8FAFC" }}>
                           <div style={{ fontWeight: 600, color: "#1B365D", marginBottom: 6 }}>{detail.document.filename} ({fmt})</div>
-                          <p style={{ margin: "0 0 10px", fontSize: 12.5, color: "#475569" }}>Office files open directly with your local desktop viewer when downloaded.</p>
+                          <p style={{ margin: "0 0 10px", fontSize: 12.5, color: "#475569" }}>Download to open Office documents in your desktop viewer.</p>
                           <a href={resolveApiUrl(detail.document.file_download_url)} target="_blank" rel="noreferrer" className="sap-btn sap-btn-sm sap-btn-primary">
                             <Download size={12} /> Download {detail.document.filename}
                           </a>

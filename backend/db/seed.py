@@ -49,7 +49,7 @@ def seed_database(conn: sqlite3.Connection, force: bool = False) -> bool:
     if org_count == 0 or force:
         conn.execute(
             "INSERT OR IGNORE INTO organizations (id, name, code, country, environment_label, is_demo, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)",
-            ("ORG-001", "AS WORKSTATION", "ASWS", "India", "Local Workspace", now),
+            ("ORG-001", "AS WORKSTATION", "ASWS", "India", "Regulatory Production", now),
         )
 
     # 2. Structural RBAC Roles & Permissions Catalog (no demo users!)

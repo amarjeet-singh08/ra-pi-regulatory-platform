@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://ra-pi-app-production.up.railway.app/sitemap.xml

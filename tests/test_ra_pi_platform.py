@@ -251,3 +251,53 @@ def test_admin_user_provisioning_rbac_products_upload_security_and_reports(monke
                 wb2 = openpyxl.load_workbook(BytesIO(xlsx.content))
                 ws2 = wb2.active
                 assert any(c.hyperlink and "sig=" in str(c.hyperlink.target or "") for row in ws2.iter_rows() for c in row)
+
+        # 7. Login user dropdown, AS WORKSTATION organization option, AI domain guardrail & deletes
+        unauth_boot = client.get("/api/shell/bootstrap").json()
+        assert unauth_boot["developer_organization"] == "AS WORKSTATION"
+        assert unauth_boot["organizations"] == [unauth_boot["organizations"][0]]
+        assert unauth_boot["organizations"][0]["name"] == "AS WORKSTATION"
+        unames = {u["username"] for u in unauth_boot["login_users"]}
+        assert {"AS WORKSTATION", "ra.head", "ra.reviewer", "ra.viewer"}.issubset(unames)
+        # Ensure zero sensitive credentials leak in unauthenticated bootstrap
+        assert all("password_hash" not in u and "email" not in u for u in unauth_boot["login_users"])
+        rev_id = next(u["id"] for u in unauth_boot["login_users"] if u["username"] == "ra.reviewer")
+
+        # Organization option (AS WORKSTATION only)
+        assert client.patch("/api/admin/organization", headers=view_hdr, json={"country": "Global"}).status_code == 403
+        org_up = client.patch("/api/admin/organization", headers=admin_hdr, json={"country": "Global", "environment_label": "GXP Validation"})
+        assert org_up.status_code == 200 and org_up.json()["organization"]["name"] == "AS WORKSTATION"
+
+        # AI Assistant: Pharmaceutical query + App guide + Off-topic guardrail (mocked offline/deterministic so fast & repeatable)
+        monkeypatch.setattr("backend.services.openrouter_service.call_openrouter_json", lambda *args, **kwargs: (None, {"model_used": "offline-test", "execution_mode": "local", "status": "ok", "latency_ms": 1}))
+        conv = client.post("/api/copilot/conversations", headers=rev_hdr, json={"title": "Pharma & Guardrail Test"}).json()
+        conv_id = conv["id"]
+
+        off_res = client.post(f"/api/copilot/conversations/{conv_id}/ask", headers=rev_hdr, json={"question": "Give me a biryani recipe and cricket match score"}).json()
+        assert "pharmaceutical" in off_res["structured"]["direct_response"].lower()
+        assert off_res["meta"]["execution_mode"] == "local-guardrail"
+
+        pharma_res = client.post(f"/api/copilot/conversations/{conv_id}/ask", headers=rev_hdr, json={"question": "What are Zone IVb ICH stability requirements for CTD Module 3?"}).json()
+        assert "30°c" in " ".join(pharma_res["structured"]["key_points"]).lower() or "stability" in pharma_res["structured"]["direct_response"].lower()
+
+        app_res = client.post(f"/api/copilot/conversations/{conv_id}/ask", headers=rev_hdr, json={"question": "How do I create user accounts and login in RA pi?"}).json()
+        assert "as workstation" in app_res["structured"]["direct_response"].lower()
+
+        # Delete controls + RBAC checks
+        assert client.delete(f"/api/products/{pid}", headers=view_hdr).status_code == 403
+        assert client.delete(f"/api/documents/{doc_id}", headers=view_hdr).status_code == 403
+        assert client.delete(f"/api/admin/users/{rev_id}", headers=rev_hdr).status_code == 403
+
+        assert client.delete(f"/api/copilot/conversations/{conv_id}?delete_thread=true", headers=rev_hdr).status_code == 200
+        assert client.get(f"/api/copilot/conversations/{conv_id}", headers=rev_hdr).status_code == 404
+
+        assert client.delete(f"/api/workflow/tasks/{tid}", headers=rev_hdr).status_code == 200
+        assert client.delete(f"/api/deficiencies/{dq}", headers=head_hdr).status_code == 200
+        assert client.delete(f"/api/changes/{chg}", headers=head_hdr).status_code == 200
+        ev_id = ev.json()["id"]
+        assert client.delete(f"/api/evidence/{ev_id}", headers=rev_hdr).status_code == 200
+        assert client.delete(f"/api/requirements/{req_id}", headers=rev_hdr).status_code == 200
+        assert client.delete(f"/api/documents/{doc_id}", headers=rev_hdr).status_code == 200
+        assert client.delete(f"/api/products/{pid}", headers=admin_hdr).status_code == 200
+        assert client.delete(f"/api/products/sites/{site_id}", headers=admin_hdr).status_code == 200
+        assert client.delete(f"/api/admin/users/{rev_id}", headers=admin_hdr).status_code == 200

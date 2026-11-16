@@ -101,14 +101,25 @@ function PoweredByAsws({ compact = false }: { compact?: boolean }) {
 
 function LoginScreen() {
   const { bootstrap, orgId, loginWithCredentials } = useSession();
+  const orgs = bootstrap?.organizations?.length
+    ? bootstrap.organizations
+    : [{ id: "ORG-001", name: "AS WORKSTATION", code: "ASWS", country: "India", environment_label: "Regulatory Production" }];
+  const loginUsers = bootstrap?.login_users?.length
+    ? bootstrap.login_users
+    : [{ id: "USR-ADMIN", organization_id: "ORG-001", username: "AS WORKSTATION", full_name: "AS WORKSTATION" }];
+
   const [chosenOrg, setChosenOrg] = useState(orgId || "ORG-001");
-  const [username, setUsername] = useState("");
+  const [username, setUsername] = useState(loginUsers[0]?.username || "AS WORKSTATION");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
-  const orgs = bootstrap?.organizations || [{ id: "ORG-001", name: "AS WORKSTATION", code: "ASWS", country: "India", environment_label: "Local Workspace" }];
+  useEffect(() => {
+    if (loginUsers.length > 0 && !loginUsers.some((u) => u.username === username)) {
+      setUsername(loginUsers[0].username);
+    }
+  }, [bootstrap?.login_users]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -142,32 +153,33 @@ function LoginScreen() {
             <img src="/assets/ra-pi-emblem.png" alt="RA π" width={48} height={48} style={{ objectFit: "contain", flexShrink: 0 }} />
             <div>
               <h1 style={{ margin: 0, fontSize: 20, color: "#1B365D", fontWeight: 600, letterSpacing: "-0.015em" }}>Sign in to RA π</h1>
-              <div style={{ fontSize: 12, color: "#556B82", marginTop: 2 }}>Regulatory &amp; Pharma Intelligence</div>
+              <div style={{ fontSize: 12, color: "#556B82", marginTop: 2 }}>Pharmaceutical Regulatory &amp; eCTD Platform</div>
             </div>
           </div>
 
           <form onSubmit={handleSubmit} className="sap-panel-body" style={{ display: "flex", flexDirection: "column", gap: 14, padding: "20px 24px 22px" }}>
-            {orgs.length > 1 && (
-              <div>
-                <label className="sap-label" htmlFor="login-org">Workspace</label>
-                <select id="login-org" className="sap-select" value={chosenOrg} onChange={(e) => setChosenOrg(e.target.value)}>
-                  {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-                </select>
-              </div>
-            )}
+            <div>
+              <label className="sap-label" htmlFor="login-org">Organization</label>
+              <select id="login-org" className="sap-select" value={chosenOrg} onChange={(e) => setChosenOrg(e.target.value)}>
+                {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+              </select>
+            </div>
 
             <div>
               <label className="sap-label" htmlFor="login-username"><span className="sap-req">*</span> Username</label>
-              <input
+              <select
                 id="login-username"
-                className="sap-input"
-                type="text"
-                autoComplete="username"
-                placeholder="Enter username"
+                className="sap-select"
                 required
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-              />
+              >
+                {loginUsers.map((u) => (
+                  <option key={u.id} value={u.username}>
+                    {u.full_name && u.full_name !== u.username ? `${u.full_name} (${u.username})` : u.username}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div>
@@ -214,7 +226,7 @@ function LoginScreen() {
             </button>
 
             <div style={{ fontSize: 11.5, color: "#556B82", borderTop: "1px solid #E5E7EB", paddingTop: 12, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <span>Local Encrypted Workspace</span>
+              <span>Developer Organization: <strong style={{ color: "#1B365D" }}>{bootstrap?.developer_organization || "AS WORKSTATION"}</strong></span>
               <PoweredByAsws compact />
             </div>
           </form>
@@ -245,11 +257,22 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [resetInput, setResetInput] = useState("");
   const [resetting, setResetting] = useState(false);
+  const [orgCountry, setOrgCountry] = useState("India");
+  const [orgEnv, setOrgEnv] = useState("Regulatory Production");
+  const [savingOrg, setSavingOrg] = useState(false);
 
   useEffect(() => {
     setNotifOpen(false);
     setUserMenuOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    const curOrg = (bootstrap?.organizations || []).find((o) => o.id === orgId);
+    if (curOrg) {
+      setOrgCountry(curOrg.country || "India");
+      setOrgEnv(curOrg.environment_label || "Regulatory Production");
+    }
+  }, [bootstrap?.organizations, orgId]);
 
   useEffect(() => {
     const q = searchQuery.trim();
@@ -279,7 +302,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   const handleWorkspaceReset = async () => {
     if (resetInput.trim().toUpperCase() !== "RESET") {
-      pushToast("error", "Type RESET to confirm clearing local workspace records.");
+      pushToast("error", "Type RESET to confirm clearing workspace records.");
       return;
     }
     setResetting(true);
@@ -287,13 +310,30 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       await apiFetch("/api/admin/reset-workspace", { method: "POST", body: JSON.stringify({ confirm: "RESET" }) });
       setResetInput("");
       setSettingsOpen(false);
-      pushToast("success", "All user workspace data cleared.");
+      pushToast("success", "All user workspace records cleared.");
       await refreshBootstrap();
       router.push("/");
     } catch (err: any) {
       pushToast("error", err.message);
     } finally {
       setResetting(false);
+    }
+  };
+
+  const handleSaveOrg = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingOrg(true);
+    try {
+      await apiFetch("/api/admin/organization", {
+        method: "PATCH",
+        body: JSON.stringify({ country: orgCountry, environment_label: orgEnv }),
+      });
+      pushToast("success", "Updated AS WORKSTATION organization profile.");
+      await refreshBootstrap();
+    } catch (err: any) {
+      pushToast("error", err.message);
+    } finally {
+      setSavingOrg(false);
     }
   };
 
@@ -615,31 +655,63 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       {settingsOpen && (
-        <div className="sap-modal-backdrop" role="dialog" aria-modal="true" aria-label="Workspace Settings">
-          <div className="sap-modal" style={{ maxWidth: 520 }}>
+        <div className="sap-modal-backdrop" role="dialog" aria-modal="true" aria-label="Organization & Workspace Settings">
+          <div className="sap-modal" style={{ maxWidth: 540 }}>
             <div className="sap-panel-hdr">
-              <strong className="sap-panel-title">Workspace Settings</strong>
+              <strong className="sap-panel-title">Organization &amp; Workspace Settings</strong>
               <button type="button" className="sap-btn sap-btn-sm" onClick={() => setSettingsOpen(false)}><X size={13} /></button>
             </div>
             <div className="sap-panel-body" style={{ display: "flex", flexDirection: "column", gap: 14, fontSize: 13 }}>
               <table className="sap-table">
                 <tbody>
-                  <tr><th>Application</th><td>RA π — Regulatory &amp; Pharma Intelligence</td></tr>
-                  <tr><th>Version</th><td>{bootstrap?.runtime?.app_version || "2.5.0"}</td></tr>
-                  <tr><th>Active Organization</th><td>{activeOrg?.name || orgId}</td></tr>
-                  <tr><th>Signed-In Account</th><td>{bootstrap?.actor?.full_name} ({bootstrap?.actor?.role_name})</td></tr>
-                  <tr><th>Data Storage</th><td>Local Workspace Database &amp; Local Document Vault</td></tr>
-                  <tr><th>AI Assistant Status</th><td>{bootstrap?.runtime?.ai_status || "Active"}</td></tr>
+                  <tr><th>Platform</th><td>RA π — Regulatory &amp; Pharma Intelligence ({bootstrap?.runtime?.app_version || "2.5.0"})</td></tr>
+                  <tr><th>Developer Organization</th><td><strong>{bootstrap?.developer_organization || "AS WORKSTATION"}</strong></td></tr>
+                  <tr><th>Active Organization</th><td>{activeOrg?.name || "AS WORKSTATION"} ({activeOrg?.country || "India"})</td></tr>
+                  <tr><th>Account</th><td>{bootstrap?.actor?.full_name} ({bootstrap?.actor?.role_name})</td></tr>
+                  <tr><th>AI Engine</th><td>{bootstrap?.runtime?.ai_status || "Active"}</td></tr>
                 </tbody>
               </table>
 
               {isAdmin && (
+                <form onSubmit={handleSaveOrg} style={{ border: "1px solid #D9DCE0", background: "#F9FAFB", borderRadius: 6, padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
+                  <div style={{ fontWeight: 600, fontSize: 12.5, color: "#1B365D" }}>
+                    AS WORKSTATION — Organization Option
+                  </div>
+                  <div className="sap-form-grid">
+                    <div>
+                      <label className="sap-label" htmlFor="org-country">Primary Jurisdiction / Country</label>
+                      <select id="org-country" className="sap-select" value={orgCountry} onChange={(e) => setOrgCountry(e.target.value)}>
+                        <option value="India">India (CDSCO)</option>
+                        <option value="United States">United States (USFDA)</option>
+                        <option value="European Union">European Union (EMA)</option>
+                        <option value="United Kingdom">United Kingdom (MHRA)</option>
+                        <option value="Global">Global Multi-Market (WHO / ICH)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="sap-label" htmlFor="org-env">Environment</label>
+                      <select id="org-env" className="sap-select" value={orgEnv} onChange={(e) => setOrgEnv(e.target.value)}>
+                        <option value="Regulatory Production">Regulatory Production</option>
+                        <option value="GXP Validation">GXP Validation</option>
+                        <option value="Submission Review">Submission Review</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                    <button type="submit" className="sap-btn sap-btn-primary sap-btn-sm" disabled={savingOrg}>
+                      {savingOrg ? "Saving..." : "Save Organization Option"}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {isAdmin && (
                 <div style={{ border: "1px solid #F5C2C2", background: "#FFF9F9", borderRadius: 6, padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 6, color: "#BB0000", fontWeight: 600, fontSize: 12.5 }}>
-                    <ShieldAlert size={14} /> Clear Workspace Data (Administrator Only)
+                    <ShieldAlert size={14} /> Clear Workspace Records (Administrator)
                   </div>
                   <div style={{ fontSize: 12, color: "#475569" }}>
-                    Removes all user-created products, uploaded documents, dossiers, requirements, and logs while keeping user accounts intact.
+                    Removes products, uploaded documents, dossiers, requirements, and logs while preserving user accounts.
                   </div>
                   <div style={{ display: "flex", gap: 8 }}>
                     <input

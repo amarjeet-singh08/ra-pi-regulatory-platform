@@ -31,8 +31,16 @@ export interface ToastItem {
   text: string;
 }
 
+export interface LoginUserOption {
+  id: string;
+  organization_id: string;
+  username: string;
+  full_name: string;
+}
+
 export interface BootstrapData {
   authenticated?: boolean;
+  developer_organization?: string;
   actor: {
     organization_id: string;
     user_id: string;
@@ -44,6 +52,7 @@ export interface BootstrapData {
     permissions: string[];
   } | null;
   organizations: Organization[];
+  login_users?: LoginUserOption[];
   users: UserAccount[];
   notifications: {
     open_tasks: number;
