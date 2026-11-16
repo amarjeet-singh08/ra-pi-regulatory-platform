@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
+  BookOpen,
   Bot,
   Building2,
   CheckSquare,
@@ -146,7 +147,7 @@ function LoginScreen() {
 
   return (
     <div style={{ minHeight: "100vh", background: "#F5F6F7", display: "flex", flexDirection: "column" }}>
-      <div style={{ background: "#FFFFFF", borderBottom: "2px solid #1B365D", padding: "10px 24px", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
+      <div style={{ background: "#FFFFFF", borderBottom: "2px solid #1B365D", padding: "10px 24px", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <img src="/assets/ra-pi-emblem.png" alt="RA π" width={30} height={30} style={{ objectFit: "contain" }} />
           <div>
@@ -154,11 +155,32 @@ function LoginScreen() {
             <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: "0.08em", color: "#556B82" }}>REGULATORY &amp; PHARMA INTELLIGENCE</div>
           </div>
         </div>
-        <PoweredByAsws compact />
+        <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+          <Link
+            href="/solutions"
+            className="sap-btn"
+            style={{
+              background: "#1B365D",
+              borderColor: "#1B365D",
+              color: "#FFFFFF",
+              fontWeight: 600,
+              fontSize: 12.5,
+              padding: "7px 14px",
+              gap: 7,
+              textDecoration: "none",
+              boxShadow: "0 2px 6px rgba(27, 54, 93, 0.16)",
+            }}
+          >
+            <BookOpen size={14} />
+            <span>Pharma Solutions &amp; eCTD Guides</span>
+            <ChevronRight size={13} />
+          </Link>
+          <PoweredByAsws compact />
+        </div>
       </div>
 
-      <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
-        <div className="sap-panel" style={{ width: "100%", maxWidth: 440, boxShadow: "0 8px 26px rgba(27, 54, 93, 0.08)" }}>
+      <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 24 }}>
+        <div className="sap-panel" style={{ width: "100%", maxWidth: 430, boxShadow: "0 8px 26px rgba(27, 54, 93, 0.08)" }}>
           <div style={{ padding: "22px 24px 16px", borderBottom: "1px solid #D9DCE0", display: "flex", alignItems: "center", gap: 14, background: "#FFFFFF" }}>
             <img src="/assets/ra-pi-emblem.png" alt="RA π" width={48} height={48} style={{ objectFit: "contain", flexShrink: 0 }} />
             <div>
@@ -241,12 +263,6 @@ function LoginScreen() {
             </div>
           </form>
         </div>
-
-        <div style={{ marginTop: 14, textAlign: "center", fontSize: 12, color: "#556B82" }}>
-          <Link href="/solutions" style={{ color: "#0A6ED1", textDecoration: "none", fontWeight: 500 }}>
-            Pharmaceutical Regulatory Guides &amp; eCTD Solutions
-          </Link>
-        </div>
       </div>
     </div>
   );
@@ -271,6 +287,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<"general" | "orgs" | "reset">("general");
   const [resetInput, setResetInput] = useState("");
   const [resetting, setResetting] = useState(false);
   const [orgCountry, setOrgCountry] = useState("India");
@@ -516,7 +533,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 type="button"
                 className="sap-btn sap-btn-sm"
                 title="Create or manage organizations"
-                onClick={() => setSettingsOpen(true)}
+                onClick={() => { setSettingsTab("orgs"); setSettingsOpen(true); }}
                 style={{ padding: "2px 6px", fontSize: 11, whiteSpace: "nowrap" }}
               >
                 + Org
@@ -570,7 +587,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             <HelpCircle size={14} />
           </button>
 
-          <button type="button" className="sap-btn sap-btn-sm" aria-label="Settings" title="Workspace Settings" onClick={() => setSettingsOpen(true)}>
+          <button type="button" className="sap-btn sap-btn-sm" aria-label="Settings" title="Workspace Settings" onClick={() => { setSettingsTab("general"); setSettingsOpen(true); }}>
             <Settings size={14} />
           </button>
 
@@ -741,63 +758,79 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
       {settingsOpen && (
         <div className="sap-modal-backdrop" role="dialog" aria-modal="true" aria-label="Organization & Workspace Settings">
-          <div className="sap-modal" style={{ maxWidth: 540 }}>
+          <div className="sap-modal" style={{ maxWidth: 560 }}>
             <div className="sap-panel-hdr">
               <strong className="sap-panel-title">Organization &amp; Workspace Settings</strong>
               <button type="button" className="sap-btn sap-btn-sm" onClick={() => setSettingsOpen(false)}><X size={13} /></button>
             </div>
-            <div className="sap-panel-body" style={{ display: "flex", flexDirection: "column", gap: 14, fontSize: 13 }}>
-              <table className="sap-table">
-                <tbody>
-                  <tr><th>Platform</th><td>RA π — Regulatory &amp; Pharma Intelligence ({bootstrap?.runtime?.app_version || "2.5.0"})</td></tr>
-                  <tr><th>Developer Organization</th><td><strong>{bootstrap?.developer_organization || "AS WORKSTATION"}</strong></td></tr>
-                  <tr><th>Active Organization</th><td>{activeOrg?.name || "AS WORKSTATION"} ({activeOrg?.country || "India"})</td></tr>
-                  <tr><th>Account</th><td>{bootstrap?.actor?.full_name} ({bootstrap?.actor?.role_name})</td></tr>
-                  <tr><th>AI Engine</th><td>{bootstrap?.runtime?.ai_status || "Active"}</td></tr>
-                </tbody>
-              </table>
-
+            <div className="sap-tabs" role="tablist">
+              <button type="button" role="tab" aria-selected={settingsTab === "general"} className={`sap-tab ${settingsTab === "general" ? "active" : ""}`} onClick={() => setSettingsTab("general")}>
+                General Settings
+              </button>
+              {isRootAdmin && (
+                <button type="button" role="tab" aria-selected={settingsTab === "orgs"} className={`sap-tab ${settingsTab === "orgs" ? "active" : ""}`} onClick={() => setSettingsTab("orgs")}>
+                  Organizations ({(bootstrap?.organizations || []).length})
+                </button>
+              )}
               {isAdmin && (
-                <form onSubmit={handleSaveOrg} style={{ border: "1px solid #D9DCE0", background: "#F9FAFB", borderRadius: 6, padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
-                  <div style={{ fontWeight: 600, fontSize: 12.5, color: "#1B365D" }}>
-                    {activeOrg?.name || "AS WORKSTATION"} — Organization Settings
-                  </div>
-                  <div className="sap-form-grid">
-                    <div>
-                      <label className="sap-label" htmlFor="org-country">Primary Jurisdiction / Country</label>
-                      <select id="org-country" className="sap-select" value={orgCountry} onChange={(e) => setOrgCountry(e.target.value)}>
-                        <option value="India">India (CDSCO)</option>
-                        <option value="United States">United States (USFDA)</option>
-                        <option value="European Union">European Union (EMA)</option>
-                        <option value="United Kingdom">United Kingdom (MHRA)</option>
-                        <option value="Global">Global Multi-Market (WHO / ICH)</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="sap-label" htmlFor="org-env">Environment</label>
-                      <select id="org-env" className="sap-select" value={orgEnv} onChange={(e) => setOrgEnv(e.target.value)}>
-                        <option value="Regulatory Production">Regulatory Production</option>
-                        <option value="GXP Validation">GXP Validation</option>
-                        <option value="Submission Review">Submission Review</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div style={{ display: "flex", justifyContent: "flex-end" }}>
-                    <button type="submit" className="sap-btn sap-btn-primary sap-btn-sm" disabled={savingOrg}>
-                      {savingOrg ? "Saving..." : "Save Organization Option"}
-                    </button>
-                  </div>
-                </form>
+                <button type="button" role="tab" aria-selected={settingsTab === "reset"} className={`sap-tab ${settingsTab === "reset" ? "active" : ""}`} onClick={() => setSettingsTab("reset")}>
+                  Data Reset
+                </button>
+              )}
+            </div>
+            <div className="sap-panel-body" style={{ display: "flex", flexDirection: "column", gap: 14, fontSize: 13 }}>
+              {settingsTab === "general" && (
+                <>
+                  <table className="sap-table">
+                    <tbody>
+                      <tr><th>Platform</th><td>RA π — Regulatory &amp; Pharma Intelligence ({bootstrap?.runtime?.app_version || "2.5.0"})</td></tr>
+                      <tr><th>Developer Organization</th><td><strong>{bootstrap?.developer_organization || "AS WORKSTATION"}</strong></td></tr>
+                      <tr><th>Active Organization</th><td>{activeOrg?.name || "AS WORKSTATION"} ({activeOrg?.country || "India"})</td></tr>
+                      <tr><th>Account</th><td>{bootstrap?.actor?.full_name} ({bootstrap?.actor?.role_name})</td></tr>
+                      <tr><th>AI Engine</th><td>{bootstrap?.runtime?.ai_status || "Active"}</td></tr>
+                    </tbody>
+                  </table>
+
+                  {isAdmin && (
+                    <form onSubmit={handleSaveOrg} style={{ border: "1px solid #D9DCE0", background: "#F9FAFB", borderRadius: 6, padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
+                      <div style={{ fontWeight: 600, fontSize: 12.5, color: "#1B365D" }}>
+                        {activeOrg?.name || "AS WORKSTATION"} — Organization Settings
+                      </div>
+                      <div className="sap-form-grid">
+                        <div>
+                          <label className="sap-label" htmlFor="org-country">Primary Jurisdiction / Country</label>
+                          <select id="org-country" className="sap-select" value={orgCountry} onChange={(e) => setOrgCountry(e.target.value)}>
+                            <option value="India">India (CDSCO)</option>
+                            <option value="United States">United States (USFDA)</option>
+                            <option value="European Union">European Union (EMA)</option>
+                            <option value="United Kingdom">United Kingdom (MHRA)</option>
+                            <option value="Global">Global Multi-Market (WHO / ICH)</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="sap-label" htmlFor="org-env">Environment</label>
+                          <select id="org-env" className="sap-select" value={orgEnv} onChange={(e) => setOrgEnv(e.target.value)}>
+                            <option value="Regulatory Production">Regulatory Production</option>
+                            <option value="GXP Validation">GXP Validation</option>
+                            <option value="Submission Review">Submission Review</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                        <button type="submit" className="sap-btn sap-btn-primary sap-btn-sm" disabled={savingOrg}>
+                          {savingOrg ? "Saving..." : "Save Organization Option"}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </>
               )}
 
-              {isRootAdmin && (
-                <div style={{ border: "1px solid #D9DCE0", background: "#FFFFFF", borderRadius: 6, padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
-                  <div style={{ fontWeight: 600, fontSize: 12.5, color: "#1B365D" }}>
-                    Organizations ({(bootstrap?.organizations || []).length})
-                  </div>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 150, overflowY: "auto" }}>
+              {isRootAdmin && settingsTab === "orgs" && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 170, overflowY: "auto" }}>
                     {(bootstrap?.organizations || []).map((o) => (
-                      <div key={o.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "6px 8px", border: "1px solid #E2E8F0", borderRadius: 4, fontSize: 12 }}>
+                      <div key={o.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "7px 10px", border: "1px solid #E2E8F0", borderRadius: 4, fontSize: 12, background: "#FFFFFF" }}>
                         <div>
                           <strong>{o.name}</strong> <span style={{ color: "#556B82" }}>({o.code}) · {o.country}</span>
                         </div>
@@ -818,8 +851,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                     ))}
                   </div>
 
-                  <form onSubmit={handleCreateOrg} style={{ borderTop: "1px solid #E2E8F0", paddingTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
-                    <div style={{ fontWeight: 600, fontSize: 12, color: "#1B365D" }}>Create New Organization</div>
+                  <form onSubmit={handleCreateOrg} style={{ border: "1px solid #D9DCE0", background: "#F9FAFB", borderRadius: 6, padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
+                    <div style={{ fontWeight: 600, fontSize: 12.5, color: "#1B365D" }}>Create New Organization</div>
                     <div className="sap-form-grid">
                       <div>
                         <label className="sap-label" htmlFor="new-org-name"><span className="sap-req">*</span> Organization Name</label>
@@ -868,7 +901,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
               )}
 
-              {isAdmin && (
+              {isAdmin && settingsTab === "reset" && (
                 <div style={{ border: "1px solid #F5C2C2", background: "#FFF9F9", borderRadius: 6, padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 6, color: "#BB0000", fontWeight: 600, fontSize: 12.5 }}>
                     <ShieldAlert size={14} /> Clear Workspace Records (Administrator)

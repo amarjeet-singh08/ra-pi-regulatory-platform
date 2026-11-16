@@ -684,6 +684,18 @@ a:focus-visible {
   overflow: hidden;
 }
 
+.sap-modal > .sap-panel-hdr,
+.sap-modal > .sap-tabs {
+  flex-shrink: 0;
+}
+
+.sap-modal > .sap-panel-body,
+.sap-modal > form.sap-panel-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
 .sap-popover {
   position: absolute;
   top: 40px;
