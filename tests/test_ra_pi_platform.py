@@ -325,7 +325,8 @@ def test_admin_user_provisioning_rbac_products_upload_security_and_reports(monke
         assert boot_multi["developer_organization"] == "AS WORKSTATION"
         assert any(u["username"] == "cipla.admin" and u["organization_id"] == org2_id for u in boot_multi["login_users"])
 
-        # Login with org2 user & confirm strict isolation (cannot access ORG-001 via X-Org-Id nor create more orgs)
+        # Login with org2 user succeeds; ORG-001 user cannot sign directly into org2
+        assert client.post("/api/auth/login", json={"username": "AS WORKSTATION", "password": "AS@WS", "organization_id": org2_id}).status_code == 401
         c_login = client.post("/api/auth/login", json={"username": "cipla.admin", "password": "CiplaPass@1", "organization_id": org2_id})
         assert c_login.status_code == 200
         c_tok = c_login.json()["token"]

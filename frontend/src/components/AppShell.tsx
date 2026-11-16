@@ -105,29 +105,27 @@ function LoginScreen() {
   const orgs = bootstrap?.organizations?.length
     ? bootstrap.organizations
     : [{ id: "ORG-001", name: "AS WORKSTATION", code: "ASWS", country: "India", environment_label: "Regulatory Production" }];
-  const allLoginUsers = bootstrap?.login_users?.length
-    ? bootstrap.login_users
-    : [{ id: "USR-ADMIN", organization_id: "ORG-001", username: "AS WORKSTATION", full_name: "AS WORKSTATION" }];
 
   const [chosenOrg, setChosenOrg] = useState(orgId || "ORG-001");
   const orgUsers = React.useMemo(() => {
-    const scoped = allLoginUsers.filter((u) => u.organization_id === chosenOrg);
-    if (chosenOrg === "ORG-001") return scoped.length ? scoped : allLoginUsers;
-    const rootAdmin = allLoginUsers.find((u) => u.organization_id === "ORG-001" && u.username === "AS WORKSTATION");
-    if (rootAdmin && !scoped.some((u) => u.username === rootAdmin.username)) {
-      return [...scoped, { ...rootAdmin, full_name: "AS WORKSTATION (Developer Admin)" }];
+    if (!bootstrap?.login_users) {
+      return chosenOrg === "ORG-001"
+        ? [{ id: "USR-ADMIN", organization_id: "ORG-001", username: "AS WORKSTATION", full_name: "AS WORKSTATION" }]
+        : [];
     }
-    return scoped.length ? scoped : [{ id: "USR-ADMIN", organization_id: chosenOrg, username: "AS WORKSTATION", full_name: "AS WORKSTATION" }];
-  }, [allLoginUsers, chosenOrg]);
+    return bootstrap.login_users.filter((u) => u.organization_id === chosenOrg);
+  }, [bootstrap?.login_users, chosenOrg]);
 
-  const [username, setUsername] = useState(orgUsers[0]?.username || "AS WORKSTATION");
+  const [username, setUsername] = useState(orgUsers[0]?.username || "");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
   useEffect(() => {
-    if (orgUsers.length > 0 && !orgUsers.some((u) => u.username === username)) {
+    if (orgUsers.length === 0) {
+      setUsername("");
+    } else if (!orgUsers.some((u) => u.username === username)) {
       setUsername(orgUsers[0].username);
     }
   }, [chosenOrg, orgUsers]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -203,15 +201,25 @@ function LoginScreen() {
                 id="login-username"
                 className="sap-select"
                 required
+                disabled={orgUsers.length === 0}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
               >
-                {orgUsers.map((u) => (
-                  <option key={`${u.id}-${u.username}`} value={u.username}>
-                    {u.full_name && u.full_name !== u.username ? `${u.full_name} (${u.username})` : u.username}
-                  </option>
-                ))}
+                {orgUsers.length === 0 ? (
+                  <option value="">No users stored in this organization yet</option>
+                ) : (
+                  orgUsers.map((u) => (
+                    <option key={u.id} value={u.username}>
+                      {u.full_name && u.full_name !== u.username ? `${u.full_name} (${u.username})` : u.username}
+                    </option>
+                  ))
+                )}
               </select>
+              {orgUsers.length === 0 && (
+                <div style={{ fontSize: 11.5, color: "#B45309", marginTop: 4 }}>
+                  Sign in as AS WORKSTATION Admin and add users under this organization first.
+                </div>
+              )}
             </div>
 
             <div>
@@ -251,7 +259,7 @@ function LoginScreen() {
             <button
               type="submit"
               className="sap-btn sap-btn-primary"
-              disabled={submitting}
+              disabled={submitting || !username}
               style={{ height: 38, fontSize: 13.5, marginTop: 2 }}
             >
               <ShieldCheck size={15} /> {submitting ? "Signing In..." : "Sign In"}

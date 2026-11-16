@@ -105,22 +105,6 @@ def login_user(payload: LoginPayload) -> Dict[str, Any]:
         ).fetchone()
 
         effective_org = req_org
-        if not user and req_org != "ORG-001":
-            # Allow Developer Organization Root Administrator to sign into any existing organization cleanly
-            if conn.execute("SELECT id FROM organizations WHERE id = ?", (req_org,)).fetchone():
-                user = conn.execute(
-                    """
-                    SELECT u.*, r.name AS role_name, r.description AS role_description
-                    FROM users u
-                    JOIN roles r ON r.id = u.role_id
-                    WHERE LOWER(TRIM(u.username)) = LOWER(?)
-                      AND u.organization_id = 'ORG-001'
-                      AND u.role_id = 'ROLE-ADMIN'
-                    LIMIT 1
-                    """,
-                    (uname,),
-                ).fetchone()
-
         if not user or not verify_password(pw, user["password_hash"] or ""):
             raise HTTPException(status_code=401, detail="Invalid username or password.")
         if not int(user["is_active"] or 0):
