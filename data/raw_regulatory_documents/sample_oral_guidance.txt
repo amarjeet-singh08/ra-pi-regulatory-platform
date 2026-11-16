@@ -1,0 +1,21 @@
+GUIDANCE FOR INDUSTRY: ORAL SOLID DOSAGE FORMS SPECIFICATIONS AND STABILITY
+
+SECTION 1.0 INTRODUCTION AND SCOPE
+This document provides regulatory guidance for applicants submitting dossiers for immediate-release solid oral dosage forms.
+
+SECTION 2.0 QUALITY AND CMC SPECIFICATIONS
+The drug product specification shall define release and shelf-life limits for identification, assay, degradation products, and dissolution.
+Analytical validation reports must be submitted for chromatographic assay and dissolution testing procedures.
+Stability study data should be generated in the final container closure under long-term and accelerated conditions.
+Batch manufacturing records for three consecutive commercial scale batches shall be documented.
+
+SECTION 3.0 CLINICAL AND BIOEQUIVALENCE
+Applicants must submit comparative clinical bioequivalence or pharmacokinetic study reports conducted in healthy human volunteers.
+The reference listed drug product shall be procured from an authorized market source and clearly characterized.
+
+SECTION 4.0 LABELLING AND REGIONAL REQUIREMENTS
+The container carton and blister foil labelling shall include product name, strength, batch number, manufacturing date, and expiry date.
+Package inserts must include clear contraindications and dosage instructions in compliance with statutory labelling rules.
+
+SECTION 5.0 GOOD MANUFACTURING PRACTICE
+The manufacturing facility must hold a valid GMP compliance certificate and submit air-handling qualification summaries.

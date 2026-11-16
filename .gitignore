@@ -1,0 +1,48 @@
+# Virtual environments
+venv/
+.venv/
+env/
+ENV/
+
+# Environment variables and secrets (NEVER commit live API keys)
+.env
+.env.local
+.env.*.local
+
+# Frontend Next.js & Node dependencies
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+*.tsbuildinfo
+
+# Local SQLite databases & generated exports
+data/*.db
+data/*.db*
+data/.session_secret
+data/ra_pi_uploads/
+reports/*.pdf
+reports/*.xlsx
+reports/*.csv
+
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Streamlit secrets and runtime data
+.streamlit/secrets.toml
+data/source_check_cache.json
+
+# Operating System & Editor artifacts
+.DS_Store
+Thumbs.db
+*.swp
+*.bak
+*~
+.idea/
+.vscode/
+
+# Build & distributable archives
+*.zip
+*.tar.gz

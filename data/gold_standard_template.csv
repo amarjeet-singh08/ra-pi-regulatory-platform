@@ -1,0 +1,4 @@
+Candidate_ID,Requirement_Text,Expected_Is_Requirement,Expected_Category,Expected_CTD_Module,Verified_By,Verification_Date,Notes
+VAL-TEMP-001,"The applicant shall submit comparative dissolution profile data across pH 1.2, 4.5, and 6.8 dissolution media.",True,Quality/CMC,Module 3,Unassigned,YYYY-MM-DD,Sample template row: replace with expert verified ground truth
+VAL-TEMP-002,"Clinical trial protocol must be approved by the institutional ethics committee prior to trial initiation.",True,Clinical,Module 5,Unassigned,YYYY-MM-DD,Sample template row: replace with expert verified ground truth
+VAL-TEMP-003,"This guidance document provides non-binding recommendations for industry.",False,Needs review,Needs review,Unassigned,YYYY-MM-DD,Example non-requirement background text
