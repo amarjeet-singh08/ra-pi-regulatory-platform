@@ -67,7 +67,8 @@ class Settings:
 
     @property
     def upload_dir(self) -> Path:
-        p = ROOT_DIR / "data" / "ra_pi_uploads"
+        env_up = os.getenv("RA_PI_UPLOAD_DIR", "").strip()
+        p = Path(env_up) if env_up else (self.sqlite_path.parent / "ra_pi_uploads")
         p.mkdir(parents=True, exist_ok=True)
         return p
 

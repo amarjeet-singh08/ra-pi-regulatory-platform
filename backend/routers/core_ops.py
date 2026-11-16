@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 
-from backend.config import settings
+from backend.config import ROOT_DIR, settings
 from backend.db.database import (
     db_session,
     hash_password,
@@ -870,7 +870,7 @@ def get_document_detail(doc_id: str, actor: ActorContext = Depends(get_actor)) -
             sp = (v.get("storage_path") or "").strip()
             has_disk = bool(sp and Path(sp).exists())
             if not has_disk and v.get("is_current"):
-                raw_fallback = settings.sqlite_path.parent / "raw_regulatory_documents" / doc["filename"]
+                raw_fallback = ROOT_DIR / "data" / "raw_regulatory_documents" / doc["filename"]
                 has_disk = raw_fallback.exists()
             v["has_stored_file"] = has_disk
             v["file_view_url"] = f"/api/documents/{doc_id}/file?org_id={org}&version_id={v['id']}&sig={sig}"
@@ -924,7 +924,7 @@ def serve_document_file(
             )
 
         storage_path = Path((ver or {}).get("storage_path") or "") if (ver and ver.get("storage_path")) else None
-        raw_bundled = settings.sqlite_path.parent / "raw_regulatory_documents" / sanitize_filename(doc["filename"])
+        raw_bundled = ROOT_DIR / "data" / "raw_regulatory_documents" / sanitize_filename(doc["filename"])
 
         file_bytes: Optional[bytes] = None
         out_name = sanitize_filename(doc["filename"])
