@@ -1,10 +1,19 @@
 # RA π — Regulatory & Pharma Intelligence
-**Enterprise Pharmaceutical Regulatory Intelligence & Dossier Lifecycle Platform (`v2.5.0`)**
+**Enterprise Pharmaceutical Regulatory Intelligence & eCTD Dossier Platform (`v2.5.0`)**  
+**Developer Organization: AS WORKSTATION**
 
-See [RA_PI_ARCHITECTURE.md](./RA_PI_ARCHITECTURE.md) for the complete technical architecture, PostgreSQL/`pgvector` migration DDL, completed features checklist, simulated-vs-live boundaries, and production roadmap.
+- **Live Web Application:** https://ra-pi-app-production.up.railway.app
+- **Public Pharmaceutical Regulatory Guides:**
+  - [Solutions Hub](https://ra-pi-app-production.up.railway.app/solutions/)
+  - [ICH M4 eCTD Dossier Modules 1–5 Checklist](https://ra-pi-app-production.up.railway.app/solutions/ectd-dossier/)
+  - [ICH Q1A(R2) Zone IVb Stability & CTD Module 3.2.P.8](https://ra-pi-app-production.up.railway.app/solutions/zone-ivb-stability/)
+  - [ICH M7 Nitrosamine Risk Assessment (Steps 1–3)](https://ra-pi-app-production.up.railway.app/solutions/nitrosamine-assessment/)
+  - [Schedule M, EU GMP, OOS & CAPA Lifecycle](https://ra-pi-app-production.up.railway.app/solutions/gmp-oos-capa/)
+
+See [RA_PI_ARCHITECTURE.md](./RA_PI_ARCHITECTURE.md) for architecture details and production roadmap.
 
 ### Quick Start — RA π Enterprise Platform (Next.js + FastAPI)
-- **One-Click Windows Launcher:** Double-click `run_ra_pi.bat` (installs missing dependencies if needed, starts FastAPI `:8000` and Next.js `:3000`, waits for readiness, and opens `http://localhost:3000`).
+- **One-Click Windows Launcher:** Double-click `run_ra_pi.bat` (installs dependencies if needed, starts FastAPI `:8000` and Next.js `:3000`, and opens `http://localhost:3000`).
 ```powershell
 Copy-Item .env.example .env   # Add your OPENROUTER_API_KEY
 .\venv\Scripts\python.exe -m pip install -r requirements.txt -r requirements-dev.txt
@@ -13,8 +22,8 @@ cd frontend && npm install && cd ..
 ```
 - **Enterprise Web Portal:** `http://localhost:3000`
 - **FastAPI REST API & OpenAPI Docs:** `http://localhost:8000/docs`
-- **Automated Verification Suite:** `.\venv\Scripts\python.exe -m pytest tests -v` (24 tests)
-- **Clean Local Workspace & Security:** Starts cleanly with zero preloaded sample data. Single initial Administrator account (`AS WORKSTATION` / `AS@WS`) creates team accounts, passwords, and RBAC roles; all uploaded files undergo magic-byte validation, filename sanitization, and SHA-256 verification before local storage. **Powered by AS WORKSTATION**.
+- **Automated Verification Suite:** `python -m pytest tests -v` (24 tests)
+- **Workspace Security & RBAC:** Starts clean with zero preloaded sample data. Single initial Administrator account (`AS WORKSTATION` / `AS@WS`) creates team accounts, assigns roles/passwords, and configures **AS WORKSTATION** organization settings; uploaded files undergo magic-byte validation, filename sanitization, and SHA-256 verification. **Powered by AS WORKSTATION**.
 
 ---
 
