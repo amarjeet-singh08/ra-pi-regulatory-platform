@@ -24,6 +24,9 @@ def test_clean_startup_brand_logos_single_admin_and_zero_default_data():
         assert emblem.status_code == 200 and emblem.content.startswith(b"\x89PNG")
         assert asws.status_code == 200 and asws.content.startswith(b"\x89PNG")
         assert fav.status_code == 200 and len(fav.content) > 100
+        g_ver = client.get("/google22504b085a3a0792.html")
+        if g_ver.status_code == 200:
+            assert g_ver.text.strip() == "google-site-verification: google22504b085a3a0792.html"
 
         # 2. Unauthenticated shell bootstrap does not expose users or secrets
         boot_anon = client.get("/api/shell/bootstrap").json()

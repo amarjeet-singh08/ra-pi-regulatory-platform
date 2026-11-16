@@ -6,53 +6,28 @@
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://ra-pi-app-production.up.railway.app/products</loc>
+    <loc>https://ra-pi-app-production.up.railway.app/solutions/</loc>
     <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
+    <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://ra-pi-app-production.up.railway.app/regulatory-hub</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
+    <loc>https://ra-pi-app-production.up.railway.app/solutions/ectd-dossier/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://ra-pi-app-production.up.railway.app/documents</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
+    <loc>https://ra-pi-app-production.up.railway.app/solutions/zone-ivb-stability/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://ra-pi-app-production.up.railway.app/ctd</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
+    <loc>https://ra-pi-app-production.up.railway.app/solutions/nitrosamine-assessment/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://ra-pi-app-production.up.railway.app/requirements</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://ra-pi-app-production.up.railway.app/evidence</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://ra-pi-app-production.up.railway.app/copilot</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://ra-pi-app-production.up.railway.app/changes</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://ra-pi-app-production.up.railway.app/deficiencies</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://ra-pi-app-production.up.railway.app/reports</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
+    <loc>https://ra-pi-app-production.up.railway.app/solutions/gmp-oos-capa/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
   </url>
 </urlset>

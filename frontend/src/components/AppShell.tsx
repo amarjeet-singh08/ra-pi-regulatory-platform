@@ -231,6 +231,12 @@ function LoginScreen() {
             </div>
           </form>
         </div>
+
+        <div style={{ marginTop: 14, textAlign: "center", fontSize: 12, color: "#556B82" }}>
+          <Link href="/solutions" style={{ color: "#0A6ED1", textDecoration: "none", fontWeight: 500 }}>
+            Pharmaceutical Regulatory Guides &amp; eCTD Solutions
+          </Link>
+        </div>
       </div>
     </div>
   );
@@ -292,6 +298,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }, [searchQuery, orgId, signedIn]);
 
   if (!signedIn) {
+    if (pathname?.startsWith("/solutions")) {
+      return <>{children}</>;
+    }
     return <LoginScreen />;
   }
 
