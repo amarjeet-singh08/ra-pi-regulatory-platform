@@ -304,3 +304,35 @@ def test_admin_user_provisioning_rbac_products_upload_security_and_reports(monke
         assert client.delete(f"/api/products/{pid}", headers=admin_hdr).status_code == 200
         assert client.delete(f"/api/products/sites/{site_id}", headers=admin_hdr).status_code == 200
         assert client.delete(f"/api/admin/users/{rev_id}", headers=admin_hdr).status_code == 200
+
+        # 8. Multi-Organization Creation, Data Isolation, Login Switching & Safe Delete
+        assert client.post("/api/admin/organizations", headers=head_hdr, json={"name": "Deny Org"}).status_code == 403
+        assert client.delete("/api/admin/organizations/ORG-001", headers=admin_hdr).status_code == 400
+        org2_res = client.post("/api/admin/organizations", headers=admin_hdr, json={
+            "name": "Cipla Global Pharma",
+            "code": "CIPLA",
+            "country": "India",
+            "environment_label": "Regulatory Production",
+            "admin_username": "cipla.admin",
+            "admin_full_name": "Cipla Admin",
+            "admin_password": "CiplaPass@1",
+        })
+        assert org2_res.status_code == 200, org2_res.text
+        org2_id = org2_res.json()["id"]
+
+        boot_multi = client.get("/api/shell/bootstrap").json()
+        assert {o["name"] for o in boot_multi["organizations"]} == {"AS WORKSTATION", "Cipla Global Pharma"}
+        assert boot_multi["developer_organization"] == "AS WORKSTATION"
+        assert any(u["username"] == "cipla.admin" and u["organization_id"] == org2_id for u in boot_multi["login_users"])
+
+        # Login with org2 user & confirm strict isolation (cannot access ORG-001 via X-Org-Id nor create more orgs)
+        c_login = client.post("/api/auth/login", json={"username": "cipla.admin", "password": "CiplaPass@1", "organization_id": org2_id})
+        assert c_login.status_code == 200
+        c_tok = c_login.json()["token"]
+        assert client.get("/api/products", headers={"Authorization": f"Bearer {c_tok}", "X-Org-Id": "ORG-001"}).status_code == 401
+        assert client.post("/api/admin/organizations", headers={"Authorization": f"Bearer {c_tok}", "X-Org-Id": org2_id}, json={"name": "Unauthorized Org"}).status_code == 403
+
+        # Root Administrator (AS WORKSTATION) can switch into org2 via X-Org-Id and delete org2 cleanly
+        root_in_org2 = {**admin_hdr, "X-Org-Id": org2_id}
+        assert client.get("/api/products", headers=root_in_org2).json()["products"] == []
+        assert client.delete(f"/api/admin/organizations/{org2_id}", headers=admin_hdr).status_code == 200

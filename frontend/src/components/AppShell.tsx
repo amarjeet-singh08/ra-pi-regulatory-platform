@@ -104,22 +104,32 @@ function LoginScreen() {
   const orgs = bootstrap?.organizations?.length
     ? bootstrap.organizations
     : [{ id: "ORG-001", name: "AS WORKSTATION", code: "ASWS", country: "India", environment_label: "Regulatory Production" }];
-  const loginUsers = bootstrap?.login_users?.length
+  const allLoginUsers = bootstrap?.login_users?.length
     ? bootstrap.login_users
     : [{ id: "USR-ADMIN", organization_id: "ORG-001", username: "AS WORKSTATION", full_name: "AS WORKSTATION" }];
 
   const [chosenOrg, setChosenOrg] = useState(orgId || "ORG-001");
-  const [username, setUsername] = useState(loginUsers[0]?.username || "AS WORKSTATION");
+  const orgUsers = React.useMemo(() => {
+    const scoped = allLoginUsers.filter((u) => u.organization_id === chosenOrg);
+    if (chosenOrg === "ORG-001") return scoped.length ? scoped : allLoginUsers;
+    const rootAdmin = allLoginUsers.find((u) => u.organization_id === "ORG-001" && u.username === "AS WORKSTATION");
+    if (rootAdmin && !scoped.some((u) => u.username === rootAdmin.username)) {
+      return [...scoped, { ...rootAdmin, full_name: "AS WORKSTATION (Developer Admin)" }];
+    }
+    return scoped.length ? scoped : [{ id: "USR-ADMIN", organization_id: chosenOrg, username: "AS WORKSTATION", full_name: "AS WORKSTATION" }];
+  }, [allLoginUsers, chosenOrg]);
+
+  const [username, setUsername] = useState(orgUsers[0]?.username || "AS WORKSTATION");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
   useEffect(() => {
-    if (loginUsers.length > 0 && !loginUsers.some((u) => u.username === username)) {
-      setUsername(loginUsers[0].username);
+    if (orgUsers.length > 0 && !orgUsers.some((u) => u.username === username)) {
+      setUsername(orgUsers[0].username);
     }
-  }, [bootstrap?.login_users]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [chosenOrg, orgUsers]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -174,8 +184,8 @@ function LoginScreen() {
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
               >
-                {loginUsers.map((u) => (
-                  <option key={u.id} value={u.username}>
+                {orgUsers.map((u) => (
+                  <option key={`${u.id}-${u.username}`} value={u.username}>
                     {u.full_name && u.full_name !== u.username ? `${u.full_name} (${u.username})` : u.username}
                   </option>
                 ))}
@@ -245,7 +255,7 @@ function LoginScreen() {
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { signedIn, isAdmin, can, orgId, bootstrap, toasts, pushToast, switchOrganization, refreshBootstrap, signOut } = useSession();
+  const { signedIn, isAdmin, isRootAdmin, can, orgId, bootstrap, toasts, pushToast, switchOrganization, refreshBootstrap, signOut } = useSession();
 
   const [collapsed, setCollapsed] = useState(false);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
@@ -266,6 +276,14 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [orgCountry, setOrgCountry] = useState("India");
   const [orgEnv, setOrgEnv] = useState("Regulatory Production");
   const [savingOrg, setSavingOrg] = useState(false);
+  const [newOrgName, setNewOrgName] = useState("");
+  const [newOrgCode, setNewOrgCode] = useState("");
+  const [newOrgCountry, setNewOrgCountry] = useState("India");
+  const [newOrgEnv, setNewOrgEnv] = useState("Regulatory Production");
+  const [newOrgAdminUser, setNewOrgAdminUser] = useState("");
+  const [newOrgAdminFull, setNewOrgAdminFull] = useState("");
+  const [newOrgAdminPw, setNewOrgAdminPw] = useState("");
+  const [creatingOrg, setCreatingOrg] = useState(false);
 
   useEffect(() => {
     setNotifOpen(false);
@@ -337,12 +355,59 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         method: "PATCH",
         body: JSON.stringify({ country: orgCountry, environment_label: orgEnv }),
       });
-      pushToast("success", "Updated AS WORKSTATION organization profile.");
+      pushToast("success", "Updated organization settings.");
       await refreshBootstrap();
     } catch (err: any) {
       pushToast("error", err.message);
     } finally {
       setSavingOrg(false);
+    }
+  };
+
+  const handleCreateOrg = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newOrgName.trim()) return;
+    setCreatingOrg(true);
+    try {
+      const res = await apiFetch<any>("/api/admin/organizations", {
+        method: "POST",
+        body: JSON.stringify({
+          name: newOrgName.trim(),
+          code: newOrgCode.trim(),
+          country: newOrgCountry,
+          environment_label: newOrgEnv,
+          admin_username: newOrgAdminUser.trim(),
+          admin_full_name: newOrgAdminFull.trim(),
+          admin_password: newOrgAdminPw,
+        }),
+      });
+      pushToast("success", `Created organization '${res.organization.name}'.`);
+      setNewOrgName("");
+      setNewOrgCode("");
+      setNewOrgAdminUser("");
+      setNewOrgAdminFull("");
+      setNewOrgAdminPw("");
+      await refreshBootstrap();
+      switchOrganization(res.id);
+    } catch (err: any) {
+      pushToast("error", err.message);
+    } finally {
+      setCreatingOrg(false);
+    }
+  };
+
+  const handleDeleteOrg = async (targetId: string, targetName: string) => {
+    if (!window.confirm(`Delete organization '${targetName}' and all of its products, documents, dossiers, and users?`)) return;
+    try {
+      await apiFetch(`/api/admin/organizations/${targetId}`, { method: "DELETE" });
+      pushToast("success", `Deleted organization '${targetName}'.`);
+      if (orgId === targetId) {
+        switchOrganization("ORG-001");
+      } else {
+        await refreshBootstrap();
+      }
+    } catch (err: any) {
+      pushToast("error", err.message);
     }
   };
 
@@ -446,6 +511,17 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 <option key={o.id} value={o.id}>{o.name}</option>
               ))}
             </select>
+            {isRootAdmin && (
+              <button
+                type="button"
+                className="sap-btn sap-btn-sm"
+                title="Create or manage organizations"
+                onClick={() => setSettingsOpen(true)}
+                style={{ padding: "2px 6px", fontSize: 11, whiteSpace: "nowrap" }}
+              >
+                + Org
+              </button>
+            )}
           </div>
 
           <div style={{ position: "relative" }}>
@@ -684,7 +760,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               {isAdmin && (
                 <form onSubmit={handleSaveOrg} style={{ border: "1px solid #D9DCE0", background: "#F9FAFB", borderRadius: 6, padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
                   <div style={{ fontWeight: 600, fontSize: 12.5, color: "#1B365D" }}>
-                    AS WORKSTATION — Organization Option
+                    {activeOrg?.name || "AS WORKSTATION"} — Organization Settings
                   </div>
                   <div className="sap-form-grid">
                     <div>
@@ -712,6 +788,84 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                     </button>
                   </div>
                 </form>
+              )}
+
+              {isRootAdmin && (
+                <div style={{ border: "1px solid #D9DCE0", background: "#FFFFFF", borderRadius: 6, padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
+                  <div style={{ fontWeight: 600, fontSize: 12.5, color: "#1B365D" }}>
+                    Organizations ({(bootstrap?.organizations || []).length})
+                  </div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 150, overflowY: "auto" }}>
+                    {(bootstrap?.organizations || []).map((o) => (
+                      <div key={o.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "6px 8px", border: "1px solid #E2E8F0", borderRadius: 4, fontSize: 12 }}>
+                        <div>
+                          <strong>{o.name}</strong> <span style={{ color: "#556B82" }}>({o.code}) · {o.country}</span>
+                        </div>
+                        <div style={{ display: "flex", gap: 6 }}>
+                          {o.id !== orgId && (
+                            <button type="button" className="sap-btn sap-btn-sm" onClick={() => switchOrganization(o.id)}>
+                              Switch
+                            </button>
+                          )}
+                          {o.id === orgId && <span className="sap-badge sap-badge-info">Active</span>}
+                          {o.id !== "ORG-001" && (
+                            <button type="button" className="sap-btn sap-btn-sm sap-btn-danger" onClick={() => handleDeleteOrg(o.id, o.name)}>
+                              Delete
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <form onSubmit={handleCreateOrg} style={{ borderTop: "1px solid #E2E8F0", paddingTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+                    <div style={{ fontWeight: 600, fontSize: 12, color: "#1B365D" }}>Create New Organization</div>
+                    <div className="sap-form-grid">
+                      <div>
+                        <label className="sap-label" htmlFor="new-org-name"><span className="sap-req">*</span> Organization Name</label>
+                        <input id="new-org-name" required className="sap-input" placeholder="e.g. Acme Pharma Ltd" value={newOrgName} onChange={(e) => setNewOrgName(e.target.value)} />
+                      </div>
+                      <div>
+                        <label className="sap-label" htmlFor="new-org-code">Short Code</label>
+                        <input id="new-org-code" className="sap-input" placeholder="e.g. ACME" value={newOrgCode} onChange={(e) => setNewOrgCode(e.target.value)} />
+                      </div>
+                      <div>
+                        <label className="sap-label" htmlFor="new-org-country">Primary Jurisdiction</label>
+                        <select id="new-org-country" className="sap-select" value={newOrgCountry} onChange={(e) => setNewOrgCountry(e.target.value)}>
+                          <option value="India">India (CDSCO)</option>
+                          <option value="United States">United States (USFDA)</option>
+                          <option value="European Union">European Union (EMA)</option>
+                          <option value="United Kingdom">United Kingdom (MHRA)</option>
+                          <option value="Global">Global Multi-Market (WHO / ICH)</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="sap-label" htmlFor="new-org-env">Environment</label>
+                        <select id="new-org-env" className="sap-select" value={newOrgEnv} onChange={(e) => setNewOrgEnv(e.target.value)}>
+                          <option value="Regulatory Production">Regulatory Production</option>
+                          <option value="GXP Validation">GXP Validation</option>
+                          <option value="Submission Review">Submission Review</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div className="sap-form-grid">
+                      <div>
+                        <label className="sap-label" htmlFor="new-org-admin-user">Initial Org Admin Username (Optional)</label>
+                        <input id="new-org-admin-user" className="sap-input" placeholder="Optional username" value={newOrgAdminUser} onChange={(e) => setNewOrgAdminUser(e.target.value)} />
+                      </div>
+                      <div>
+                        <label className="sap-label" htmlFor="new-org-admin-pw">Initial Password (Optional)</label>
+                        <input id="new-org-admin-pw" type="password" className="sap-input" placeholder="Min 4 chars" value={newOrgAdminPw} onChange={(e) => setNewOrgAdminPw(e.target.value)} />
+                      </div>
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                      <small style={{ color: "#556B82" }}>Developer Org stays AS WORKSTATION.</small>
+                      <button type="submit" className="sap-btn sap-btn-primary sap-btn-sm" disabled={creatingOrg || !newOrgName.trim()}>
+                        {creatingOrg ? "Creating..." : "Create Organization"}
+                      </button>
+                    </div>
+                  </form>
+                </div>
               )}
 
               {isAdmin && (

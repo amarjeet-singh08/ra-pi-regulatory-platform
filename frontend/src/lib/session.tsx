@@ -43,12 +43,14 @@ export interface BootstrapData {
   developer_organization?: string;
   actor: {
     organization_id: string;
+    home_organization_id?: string;
     user_id: string;
     username: string;
     full_name: string;
     role_id: string;
     role_name: string;
     is_admin: boolean;
+    is_root_admin?: boolean;
     permissions: string[];
   } | null;
   organizations: Organization[];
@@ -71,6 +73,7 @@ export interface BootstrapData {
 interface SessionContextValue {
   signedIn: boolean;
   isAdmin: boolean;
+  isRootAdmin: boolean;
   orgId: string;
   userId: string;
   token: string;
@@ -221,6 +224,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, [orgId, userId, token, loadBootstrap]);
 
   const isAdmin = Boolean(bootstrap?.actor?.is_admin || (bootstrap?.actor?.permissions || []).includes("*"));
+  const isRootAdmin = Boolean(
+    bootstrap?.actor?.is_root_admin ||
+      (isAdmin && (!bootstrap?.actor?.home_organization_id || bootstrap.actor.home_organization_id === "ORG-001"))
+  );
 
   const can = useCallback((perm: string) => {
     const perms = bootstrap?.actor?.permissions || [];
@@ -232,6 +239,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       value={{
         signedIn,
         isAdmin,
+        isRootAdmin,
         orgId,
         userId,
         token,

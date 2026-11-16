@@ -73,10 +73,21 @@ class OrganizationUpdatePayload(BaseModel):
     code: Optional[str] = None
 
 
+class OrganizationCreatePayload(BaseModel):
+    name: str
+    code: str = ""
+    country: str = "India"
+    environment_label: str = "Regulatory Production"
+    admin_username: str = ""
+    admin_full_name: str = ""
+    admin_password: str = ""
+
+
 @router.post("/auth/login")
 def login_user(payload: LoginPayload) -> Dict[str, Any]:
     uname = (payload.username or "").strip()
     pw = payload.password or ""
+    req_org = (payload.organization_id or "ORG-001").strip() or "ORG-001"
     if not uname or not pw:
         raise HTTPException(status_code=400, detail="Username and password are required.")
 
@@ -87,11 +98,28 @@ def login_user(payload: LoginPayload) -> Dict[str, Any]:
             FROM users u
             JOIN roles r ON r.id = u.role_id
             WHERE LOWER(TRIM(u.username)) = LOWER(?)
-              AND (? = '' OR u.organization_id = ?)
+              AND u.organization_id = ?
             LIMIT 1
             """,
-            (uname, payload.organization_id.strip(), payload.organization_id.strip()),
+            (uname, req_org),
         ).fetchone()
+
+        effective_org = req_org
+        if not user and req_org != "ORG-001":
+            # Allow Developer Organization Root Administrator to sign into any existing organization cleanly
+            if conn.execute("SELECT id FROM organizations WHERE id = ?", (req_org,)).fetchone():
+                user = conn.execute(
+                    """
+                    SELECT u.*, r.name AS role_name, r.description AS role_description
+                    FROM users u
+                    JOIN roles r ON r.id = u.role_id
+                    WHERE LOWER(TRIM(u.username)) = LOWER(?)
+                      AND u.organization_id = 'ORG-001'
+                      AND u.role_id = 'ROLE-ADMIN'
+                    LIMIT 1
+                    """,
+                    (uname,),
+                ).fetchone()
 
         if not user or not verify_password(pw, user["password_hash"] or ""):
             raise HTTPException(status_code=401, detail="Invalid username or password.")
@@ -101,10 +129,10 @@ def login_user(payload: LoginPayload) -> Dict[str, Any]:
         from backend.db.database import get_user_permissions
 
         perms = get_user_permissions(conn, user["role_id"])
-        token = issue_auth_token(user["id"], user["organization_id"], user["role_id"])
+        token = issue_auth_token(user["id"], effective_org, user["role_id"])
         record_audit_event(
             conn,
-            user["organization_id"],
+            effective_org,
             user["id"],
             user["full_name"],
             user["role_name"],
@@ -116,13 +144,15 @@ def login_user(payload: LoginPayload) -> Dict[str, Any]:
         return {
             "token": token,
             "actor": {
-                "organization_id": user["organization_id"],
+                "organization_id": effective_org,
+                "home_organization_id": user["organization_id"],
                 "user_id": user["id"],
                 "username": user["username"],
                 "full_name": user["full_name"],
                 "role_id": user["role_id"],
                 "role_name": user["role_name"],
                 "is_admin": user["role_id"] == "ROLE-ADMIN" or "*" in perms,
+                "is_root_admin": user["organization_id"] == "ORG-001" and user["role_id"] == "ROLE-ADMIN",
                 "permissions": perms,
             },
         }
@@ -133,12 +163,14 @@ def get_current_actor(actor: ActorContext = Depends(get_actor)) -> Dict[str, Any
     return {
         "actor": {
             "organization_id": actor.organization_id,
+            "home_organization_id": actor.home_organization_id,
             "user_id": actor.user_id,
             "username": actor.username,
             "full_name": actor.full_name,
             "role_id": actor.role_id,
             "role_name": actor.role_name,
             "is_admin": actor.is_admin,
+            "is_root_admin": actor.is_root_admin,
             "permissions": actor.permissions,
         }
     }
@@ -290,7 +322,7 @@ def delete_user_account(user_id: str, actor: ActorContext = Depends(get_actor)) 
         u = row_to_dict(conn.execute("SELECT * FROM users WHERE id = ? AND organization_id = ?", (user_id, actor.organization_id)).fetchone())
         if not u:
             raise HTTPException(status_code=404, detail="User not found")
-        if u["role_id"] == "ROLE-ADMIN":
+        if u["role_id"] == "ROLE-ADMIN" and actor.organization_id == "ORG-001":
             other_admins = conn.execute("SELECT COUNT(*) FROM users WHERE organization_id = ? AND role_id = 'ROLE-ADMIN' AND id != ? AND is_active = 1", (actor.organization_id, user_id)).fetchone()[0]
             if other_admins == 0:
                 raise HTTPException(status_code=400, detail="At least one active Administrator account is required.")
@@ -350,6 +382,126 @@ def update_organization_profile(payload: OrganizationUpdatePayload, actor: Actor
         return {"updated": True, "organization": updated, "developer_organization": "AS WORKSTATION"}
 
 
+@router.get("/admin/organizations")
+def list_organizations(actor: ActorContext = Depends(get_actor)) -> Dict[str, Any]:
+    with db_session() as conn:
+        sql = """
+            SELECT o.id, o.name, o.code, o.country, o.environment_label, o.created_at,
+                   (SELECT COUNT(*) FROM users u WHERE u.organization_id = o.id AND u.is_active = 1) AS user_count,
+                   (SELECT COUNT(*) FROM products p WHERE p.organization_id = o.id) AS product_count
+            FROM organizations o
+        """
+        if actor.is_root_admin:
+            orgs = rows_to_dicts(conn.execute(sql + " ORDER BY CASE WHEN o.id = 'ORG-001' THEN 0 ELSE 1 END, o.created_at ASC").fetchall())
+        else:
+            orgs = rows_to_dicts(conn.execute(sql + " WHERE o.id = ?", (actor.organization_id,)).fetchall())
+        return {"organizations": orgs, "developer_organization": "AS WORKSTATION"}
+
+
+@router.post("/admin/organizations")
+def create_organization(payload: OrganizationCreatePayload, actor: ActorContext = Depends(get_actor)) -> Dict[str, Any]:
+    if not actor.is_root_admin:
+        raise HTTPException(status_code=403, detail="Only AS WORKSTATION Developer Administrator can create additional organizations.")
+    name = (payload.name or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Organization Name is required.")
+    raw_code = (payload.code or "".join(ch for ch in name.upper() if ch.isalnum())[:8]).strip().upper()
+    if not raw_code:
+        raw_code = new_id("ORG")[-6:]
+    admin_uname = (payload.admin_username or "").strip()
+    admin_pw = payload.admin_password or ""
+    if admin_uname and len(admin_pw) < 4:
+        raise HTTPException(status_code=400, detail="Organization admin password must be at least 4 characters.")
+
+    with db_session() as conn:
+        dup = conn.execute(
+            "SELECT id FROM organizations WHERE LOWER(TRIM(name)) = LOWER(?) OR LOWER(TRIM(code)) = LOWER(?)",
+            (name, raw_code),
+        ).fetchone()
+        if dup:
+            raise HTTPException(status_code=409, detail=f"Organization name '{name}' or code '{raw_code}' already exists.")
+        oid = new_id("ORG")
+        now = utc_now()
+        conn.execute(
+            "INSERT INTO organizations (id, name, code, country, environment_label, is_demo, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)",
+            (oid, name, raw_code, (payload.country or "India").strip(), (payload.environment_label or "Regulatory Production").strip(), now),
+        )
+        created_user_id = None
+        if admin_uname:
+            created_user_id = new_id("USR")
+            conn.execute(
+                """
+                INSERT INTO users (
+                    id, organization_id, role_id, username, password_hash,
+                    full_name, email, title, department, is_active, created_at
+                ) VALUES (?, ?, 'ROLE-ADMIN', ?, ?, ?, '', 'Organization Administrator', 'Administration', 1, ?)
+                """,
+                (
+                    created_user_id,
+                    oid,
+                    admin_uname,
+                    hash_password(admin_pw),
+                    (payload.admin_full_name or admin_uname).strip(),
+                    now,
+                ),
+            )
+        record_audit_event(
+            conn,
+            actor.organization_id,
+            actor.user_id,
+            actor.full_name,
+            actor.role_name,
+            "ORGANIZATION_CREATED",
+            "organization",
+            oid,
+            f"Created organization '{name}' ({raw_code}).",
+        )
+        created = row_to_dict(conn.execute("SELECT id, name, code, country, environment_label, created_at FROM organizations WHERE id = ?", (oid,)).fetchone())
+        return {"id": oid, "organization": created, "admin_user_id": created_user_id}
+
+
+@router.delete("/admin/organizations/{org_id}")
+def delete_organization(org_id: str, actor: ActorContext = Depends(get_actor)) -> Dict[str, Any]:
+    if not actor.is_root_admin:
+        raise HTTPException(status_code=403, detail="Only AS WORKSTATION Developer Administrator can delete organizations.")
+    if org_id == "ORG-001":
+        raise HTTPException(status_code=400, detail="Developer organization 'AS WORKSTATION' cannot be deleted.")
+    with db_session() as conn:
+        org = row_to_dict(conn.execute("SELECT id, name FROM organizations WHERE id = ?", (org_id,)).fetchone())
+        if not org:
+            raise HTTPException(status_code=404, detail="Organization not found")
+        file_paths = rows_to_dicts(conn.execute("SELECT storage_path FROM document_versions WHERE organization_id = ?", (org_id,)).fetchall())
+        conn.execute("DELETE FROM copilot_messages WHERE conversation_id IN (SELECT id FROM copilot_conversations WHERE organization_id = ?)", (org_id,))
+        conn.execute("DELETE FROM copilot_conversations WHERE organization_id = ?", (org_id,))
+        conn.execute("DELETE FROM tasks WHERE organization_id = ?", (org_id,))
+        conn.execute("DELETE FROM reviews WHERE organization_id = ?", (org_id,))
+        conn.execute("DELETE FROM approvals WHERE organization_id = ?", (org_id,))
+        conn.execute("DELETE FROM users WHERE organization_id = ?", (org_id,))
+        conn.execute("DELETE FROM organizations WHERE id = ?", (org_id,))
+        record_audit_event(
+            conn,
+            actor.home_organization_id,
+            actor.user_id,
+            actor.full_name,
+            actor.role_name,
+            "ORGANIZATION_DELETED",
+            "organization",
+            org_id,
+            f"Deleted organization '{org['name']}' ({org_id}).",
+        )
+    base_dir = settings.upload_dir.resolve()
+    for fp in file_paths:
+        sp = (fp.get("storage_path") or "").strip()
+        if sp:
+            try:
+                p = Path(sp).resolve()
+                if p.is_relative_to(base_dir) and p.is_file():
+                    p.unlink()
+            except Exception:
+                pass
+    return {"deleted": True, "id": org_id}
+
+
 @router.post("/admin/reset-workspace")
 def admin_reset_workspace(payload: ResetWorkspacePayload, actor: ActorContext = Depends(get_actor)) -> Dict[str, Any]:
     if not actor.is_admin:
@@ -391,13 +543,17 @@ def shell_bootstrap(
 ) -> Dict[str, Any]:
     actor = resolve_optional_actor(authorization=authorization, token_param=token, x_org_id=x_org_id)
     with db_session() as conn:
-        orgs = rows_to_dicts(conn.execute("SELECT id, name, code, country, environment_label FROM organizations WHERE id = 'ORG-001' ORDER BY id").fetchall())
+        all_orgs = rows_to_dicts(
+            conn.execute(
+                "SELECT id, name, code, country, environment_label FROM organizations ORDER BY CASE WHEN id = 'ORG-001' THEN 0 ELSE 1 END, created_at ASC, name ASC"
+            ).fetchall()
+        )
         login_users = rows_to_dicts(
             conn.execute(
                 """
                 SELECT id, organization_id, username, full_name
                 FROM users
-                WHERE is_active = 1 AND organization_id = 'ORG-001'
+                WHERE is_active = 1
                 ORDER BY CASE WHEN role_id = 'ROLE-ADMIN' THEN 0 ELSE 1 END, full_name ASC
                 """
             ).fetchall()
@@ -407,12 +563,18 @@ def shell_bootstrap(
                 "authenticated": False,
                 "actor": None,
                 "developer_organization": "AS WORKSTATION",
-                "organizations": orgs,
+                "organizations": all_orgs,
                 "login_users": login_users,
                 "users": [],
                 "notifications": {"open_tasks": 0, "deadlines": [], "alerts": []},
                 "runtime": settings.get_safe_status(),
             }
+
+        visible_orgs = (
+            all_orgs
+            if actor.is_root_admin
+            else [o for o in all_orgs if o["id"] == actor.organization_id]
+        )
 
         open_tasks = conn.execute(
             "SELECT COUNT(*) FROM tasks WHERE organization_id = ? AND status != 'Completed'",
@@ -439,16 +601,18 @@ def shell_bootstrap(
             "authenticated": True,
             "actor": {
                 "organization_id": actor.organization_id,
+                "home_organization_id": actor.home_organization_id,
                 "user_id": actor.user_id,
                 "username": actor.username,
                 "full_name": actor.full_name,
                 "role_id": actor.role_id,
                 "role_name": actor.role_name,
                 "is_admin": actor.is_admin,
+                "is_root_admin": actor.is_root_admin,
                 "permissions": actor.permissions,
             },
             "developer_organization": "AS WORKSTATION",
-            "organizations": orgs,
+            "organizations": visible_orgs,
             "login_users": login_users,
             "users": [],
             "notifications": {

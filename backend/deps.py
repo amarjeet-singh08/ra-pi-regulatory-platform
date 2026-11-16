@@ -17,10 +17,15 @@ class ActorContext:
     role_id: str
     role_name: str
     permissions: List[str]
+    home_organization_id: str = "ORG-001"
 
     @property
     def is_admin(self) -> bool:
         return self.role_id == "ROLE-ADMIN" or "*" in self.permissions
+
+    @property
+    def is_root_admin(self) -> bool:
+        return self.is_admin and self.home_organization_id == "ORG-001"
 
     def can(self, perm: str) -> bool:
         return self.is_admin or perm in self.permissions
@@ -46,28 +51,38 @@ def resolve_optional_actor(
         return None
 
     uid = claims.get("uid", "")
-    org_id = (x_org_id or claims.get("org") or "").strip()
+    requested_org = (x_org_id or claims.get("org") or "").strip()
     with db_session() as conn:
         user = conn.execute(
             """
             SELECT u.id, u.organization_id, u.username, u.full_name, u.role_id, r.name AS role_name
             FROM users u
             JOIN roles r ON r.id = u.role_id
-            WHERE u.id = ? AND u.organization_id = ? AND u.is_active = 1
+            WHERE u.id = ? AND u.is_active = 1
             """,
-            (uid, org_id),
+            (uid,),
         ).fetchone()
         if not user:
             return None
+
+        home_org = user["organization_id"]
+        effective_org = requested_org or home_org
+        if effective_org != home_org:
+            if not (home_org == "ORG-001" and user["role_id"] == "ROLE-ADMIN"):
+                return None
+            if not conn.execute("SELECT id FROM organizations WHERE id = ?", (effective_org,)).fetchone():
+                return None
+
         perms = get_user_permissions(conn, user["role_id"])
         return ActorContext(
-            organization_id=user["organization_id"],
+            organization_id=effective_org,
             user_id=user["id"],
             username=user["username"] or user["full_name"],
             full_name=user["full_name"],
             role_id=user["role_id"],
             role_name=user["role_name"],
             permissions=perms,
+            home_organization_id=home_org,
         )
 
 
