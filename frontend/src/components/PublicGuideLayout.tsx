@@ -33,8 +33,12 @@ export default function PublicGuideLayout({
         headline: title,
         description: directAnswer,
         url: `${SITE_URL}${canonicalPath}`,
-        author: { "@type": "Organization", name: "AS WORKSTATION", url: SITE_URL },
-        publisher: { "@type": "Organization", name: "AS WORKSTATION", url: SITE_URL },
+        keywords:
+          "RA π, RA PI, RA pi, ra pi, Pharmaceutical Regulatory & eCTD Platform, Regulatory & Pharma Intelligence, Regulatory and Pharmacy Intelligence, AS WORKSTATION",
+        isPartOf: { "@id": `${SITE_URL}/#website` },
+        about: { "@id": `${SITE_URL}/#software` },
+        author: { "@type": "Organization", "@id": `${SITE_URL}/#organization`, name: "AS WORKSTATION", url: SITE_URL },
+        publisher: { "@type": "Organization", "@id": `${SITE_URL}/#organization`, name: "AS WORKSTATION", url: SITE_URL },
       },
       ...(faqs.length > 0
         ? [
@@ -156,9 +160,9 @@ export default function PublicGuideLayout({
       </main>
 
       <footer className="sap-footer">
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <strong>RA π</strong>
-          <span>· Pharmaceutical Regulatory &amp; eCTD Intelligence</span>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <strong>RA π (RA PI)</strong>
+          <span>· Pharmaceutical Regulatory &amp; eCTD Platform · Regulatory and Pharmacy Intelligence</span>
         </div>
         <span style={{ display: "inline-flex", alignItems: "center", gap: 7, fontSize: 12, color: "#556B82" }}>
           <img src="/assets/asws-logo.png" alt="ASWS" style={{ height: 14, width: "auto" }} />

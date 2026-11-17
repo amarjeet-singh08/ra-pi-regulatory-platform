@@ -7,13 +7,19 @@ const SITE_URL = "https://ra-pi-app-production.up.railway.app";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: "RA π — Pharmaceutical Regulatory & eCTD Intelligence",
+  title: "RA π (RA PI) — Pharmaceutical Regulatory & eCTD Platform | AS WORKSTATION",
   description:
-    "AI-powered pharmaceutical regulatory intelligence, eCTD Modules 1–5 dossier management, compliance traceability, and audit exports by AS WORKSTATION.",
+    "RA π (RA PI / ra pi) is a Pharmaceutical Regulatory & eCTD Platform for Regulatory and Pharmacy Intelligence — managing eCTD Modules 1–5 dossiers, CDSCO/USFDA/EMA/WHO compliance, traceability, and audit exports by AS WORKSTATION.",
   keywords: [
-    "RA pi",
     "RA π",
+    "RA PI",
+    "RA pi",
+    "ra pi",
+    "Pharmaceutical Regulatory & eCTD Platform",
+    "Regulatory & Pharma Intelligence",
+    "Regulatory and Pharmacy Intelligence",
     "Pharmaceutical Regulatory Intelligence",
+    "Pharmacy Regulatory Intelligence",
     "eCTD Dossier Management",
     "CTD Modules 1 to 5",
     "CDSCO USFDA EMA WHO Compliance",
@@ -21,6 +27,7 @@ export const metadata: Metadata = {
     "Deficiency Response Management",
     "Cross-Document Consistency Pharmaceutical",
     "AS WORKSTATION",
+    "ASWS",
   ],
   authors: [{ name: "AS WORKSTATION", url: SITE_URL }],
   creator: "AS WORKSTATION",
@@ -42,17 +49,17 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     url: SITE_URL,
-    siteName: "RA π — Regulatory & Pharma Intelligence",
-    title: "RA π — Pharmaceutical Regulatory & eCTD Intelligence",
+    siteName: "RA π (RA PI) — Pharmaceutical Regulatory & eCTD Platform",
+    title: "RA π (RA PI) — Pharmaceutical Regulatory & eCTD Platform",
     description:
-      "Pharmaceutical regulatory intelligence platform for eCTD Modules 1–5 dossiers, evidence traceability, consistency review, and AI compliance guidance by AS WORKSTATION.",
-    images: [{ url: "/assets/ra-pi-emblem.png", width: 512, height: 512, alt: "RA π Emblem" }],
+      "RA π (RA PI / ra pi): Pharmaceutical Regulatory & eCTD Platform for Regulatory and Pharmacy Intelligence — eCTD Modules 1–5 dossiers, evidence traceability, consistency review, and AI compliance guidance by AS WORKSTATION.",
+    images: [{ url: "/assets/ra-pi-emblem.png", width: 512, height: 512, alt: "RA π (RA PI) Emblem" }],
   },
   twitter: {
     card: "summary",
-    title: "RA π — Pharmaceutical Regulatory & eCTD Intelligence",
+    title: "RA π (RA PI) — Pharmaceutical Regulatory & eCTD Platform",
     description:
-      "Pharmaceutical regulatory intelligence, eCTD dossier management, and AI compliance guidance developed by AS WORKSTATION.",
+      "RA π (RA PI / ra pi) Pharmaceutical Regulatory & eCTD Platform for Regulatory and Pharmacy Intelligence, eCTD Modules 1–5 dossier management, and AI compliance by AS WORKSTATION.",
     images: ["/assets/ra-pi-emblem.png"],
   },
   icons: {
@@ -70,21 +77,50 @@ const SCHEMA_JSON_LD = {
       "@type": "Organization",
       "@id": `${SITE_URL}/#organization`,
       name: "AS WORKSTATION",
-      alternateName: "ASWS",
+      alternateName: ["ASWS", "AS Workstation"],
       url: SITE_URL,
       logo: `${SITE_URL}/assets/asws-logo.png`,
     },
     {
+      "@type": "WebSite",
+      "@id": `${SITE_URL}/#website`,
+      name: "RA π (RA PI) — Pharmaceutical Regulatory & eCTD Platform",
+      alternateName: [
+        "RA π",
+        "RA PI",
+        "RA pi",
+        "ra pi",
+        "Pharmaceutical Regulatory & eCTD Platform",
+        "Regulatory & Pharma Intelligence",
+        "Regulatory and Pharmacy Intelligence",
+        "Pharmacy Regulatory Intelligence",
+      ],
+      url: SITE_URL,
+      publisher: { "@id": `${SITE_URL}/#organization` },
+      inLanguage: "en",
+    },
+    {
       "@type": "SoftwareApplication",
       "@id": `${SITE_URL}/#software`,
-      name: "RA π — Regulatory & Pharma Intelligence",
-      alternateName: "RA pi",
+      name: "RA π (RA PI) — Pharmaceutical Regulatory & eCTD Platform",
+      alternateName: [
+        "RA π",
+        "RA PI",
+        "RA pi",
+        "ra pi",
+        "Pharmaceutical Regulatory & eCTD Platform",
+        "Regulatory & Pharma Intelligence",
+        "Regulatory and Pharmacy Intelligence",
+        "Pharmacy Regulatory Intelligence",
+      ],
       applicationCategory: "BusinessApplication",
       applicationSubCategory: "Pharmaceutical Regulatory Affairs & eCTD Compliance",
       operatingSystem: "Web",
       url: SITE_URL,
+      keywords:
+        "RA π, RA PI, RA pi, ra pi, Pharmaceutical Regulatory & eCTD Platform, Regulatory & Pharma Intelligence, Regulatory and Pharmacy Intelligence, ICH M4 eCTD, CDSCO, USFDA, EMA, WHO, AS WORKSTATION",
       description:
-        "Pharmaceutical regulatory intelligence and eCTD dossier lifecycle platform connecting product registration, CDSCO/USFDA/EMA intelligence, ICH M4 CTD mapping, cross-document consistency verification, deficiency management, and AI regulatory assistance.",
+        "RA π (also searchable as RA PI or ra pi) is a Pharmaceutical Regulatory & eCTD Platform for Regulatory and Pharmacy Intelligence developed by AS WORKSTATION — connecting product registration, CDSCO/USFDA/EMA guidance, ICH M4 eCTD Modules 1–5, cross-document consistency verification, deficiency responses, and audit reporting.",
       creator: { "@id": `${SITE_URL}/#organization` },
       publisher: { "@id": `${SITE_URL}/#organization` },
       featureList: [
@@ -92,7 +128,7 @@ const SCHEMA_JSON_LD = {
         "ICH M4 eCTD Modules 1–5 Dossier Management",
         "Regulatory Intelligence & Authority Version Comparison",
         "AI Evidence Traceability & Cross-Document Consistency",
-        "Pharmaceutical Regulatory AI Assistant",
+        "Pharmaceutical & Pharmacy Regulatory AI Assistant",
         "Change Control, Deficiency Response & Audit Reports (PDF/Excel)",
       ],
     },
@@ -102,18 +138,26 @@ const SCHEMA_JSON_LD = {
       mainEntity: [
         {
           "@type": "Question",
-          name: "What is RA π (Regulatory & Pharma Intelligence)?",
+          name: "What is RA π (RA PI / ra pi — Regulatory & Pharma Intelligence)?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "RA π is an industrial pharmaceutical regulatory intelligence platform developed by AS WORKSTATION that connects product registrations, CDSCO/USFDA/EMA regulatory requirements, technical documents, ICH M4 eCTD dossier Modules 1–5, cross-document consistency checks, deficiency query responses, and audit-ready PDF and Excel reporting.",
+            text: "RA π (also referenced as RA PI or ra pi) is an industrial Pharmaceutical Regulatory & eCTD Platform for Regulatory and Pharmacy Intelligence developed by AS WORKSTATION. It connects product registrations, CDSCO/USFDA/EMA regulatory requirements, technical documents, ICH M4 eCTD dossier Modules 1–5, cross-document consistency checks, deficiency query responses, and audit-ready PDF and Excel reporting.",
           },
         },
         {
           "@type": "Question",
-          name: "Who develops and maintains RA π?",
+          name: "How does RA PI serve Pharmaceutical Regulatory & eCTD Platform and Pharmacy Intelligence teams?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "RA π is developed by AS WORKSTATION (ASWS) for pharmaceutical Regulatory Affairs, Quality Assurance, CMC, and Pharmacovigilance operations.",
+            text: "As a unified Pharmaceutical Regulatory & eCTD Platform for Regulatory and Pharmacy Intelligence, RA π (RA PI) provides product and manufacturing site tracking, SHA-256 document version control, cross-document specification consistency checks, ICH M7 nitrosamine workflows, ICH Q1A(R2) Zone IVb stability tracking, and cited regulatory AI copilot guidance.",
+          },
+        },
+        {
+          "@type": "Question",
+          name: "Who develops and maintains RA π (RA PI)?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "RA π (RA PI) is developed and maintained by AS WORKSTATION (ASWS) for pharmaceutical manufacturing, pharmacy regulatory intelligence, Regulatory Affairs, Quality Assurance, CMC, and Pharmacovigilance operations.",
           },
         },
         {

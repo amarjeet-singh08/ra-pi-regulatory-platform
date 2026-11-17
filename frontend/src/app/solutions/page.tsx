@@ -3,9 +3,21 @@ import Link from "next/link";
 import PublicGuideLayout from "@/components/PublicGuideLayout";
 
 export const metadata: Metadata = {
-  title: "RA π Solutions — Pharmaceutical Regulatory & eCTD Platform",
+  title: "RA π (RA PI) Solutions — Pharmaceutical Regulatory & eCTD Platform",
   description:
-    "Explore RA π pharmaceutical regulatory solutions by AS WORKSTATION: eCTD Modules 1–5, ICH Zone IVb stability, M7 nitrosamine risk evaluation, and GMP CAPA workflows.",
+    "Explore RA π (RA PI / ra pi), an enterprise Pharmaceutical Regulatory & eCTD Platform for Regulatory and Pharmacy Intelligence by AS WORKSTATION: eCTD Modules 1–5, ICH Zone IVb stability, M7 nitrosamine risk evaluation, and GMP CAPA workflows.",
+  keywords: [
+    "RA π",
+    "RA PI",
+    "RA pi",
+    "ra pi",
+    "Pharmaceutical Regulatory & eCTD Platform",
+    "Regulatory & Pharma Intelligence",
+    "Regulatory and Pharmacy Intelligence",
+    "Pharmacy Regulatory Intelligence",
+    "eCTD Modules 1-5",
+    "AS WORKSTATION",
+  ],
   alternates: { canonical: "/solutions/" },
 };
 
@@ -39,18 +51,22 @@ const SOLUTIONS = [
 export default function SolutionsIndexPage() {
   return (
     <PublicGuideLayout
-      title="RA π — Pharmaceutical Regulatory & Compliance Solutions"
+      title="RA π (RA PI) — Pharmaceutical Regulatory & eCTD Platform"
       breadcrumb="Solutions"
       canonicalPath="/solutions/"
-      directAnswer="RA π is an enterprise pharmaceutical regulatory intelligence platform developed by AS WORKSTATION that connects product registration, CDSCO/USFDA/EMA guidance, ICH M4 eCTD Modules 1–5 dossiers, evidence traceability, cross-document consistency auditing, and deficiency response generation."
+      directAnswer="RA π (also searchable as RA PI or ra pi) is an enterprise Pharmaceutical Regulatory & eCTD Platform for Regulatory and Pharmacy Intelligence, developed by AS WORKSTATION. It connects product registration, CDSCO/USFDA/EMA guidance, ICH M4 eCTD Modules 1–5 dossiers, evidence traceability, cross-document consistency auditing, and deficiency response generation."
       faqs={[
         {
-          question: "How does RA π help pharmaceutical Regulatory Affairs teams?",
+          question: "What is RA π (RA PI / ra pi — Regulatory & Pharmacy Intelligence)?",
+          answer: "RA π (RA PI / ra pi) is a specialized Pharmaceutical Regulatory & eCTD Platform for Regulatory and Pharmacy Intelligence built by AS WORKSTATION (ASWS) for Regulatory Affairs, Quality Assurance, CMC, and Pharmacy/Pharmaceutical compliance teams.",
+        },
+        {
+          question: "How does RA π (RA PI) help pharmaceutical Regulatory Affairs teams?",
           answer: "RA π centralizes product profiles, validates uploaded CoAs/stability/BMR files with SHA-256 checksums, extracts compliance obligations for human sign-off, identifies numerical conflicts across documents, and exports submission-ready PDF and Excel packages.",
         },
         {
-          question: "Which organization developed RA π?",
-          answer: "RA π is developed and maintained by AS WORKSTATION (ASWS) specifically for pharmaceutical manufacturing, CMC, Quality Assurance, Pharmacovigilance, and Regulatory Affairs operations.",
+          question: "Which organization developed RA π (RA PI)?",
+          answer: "RA π (RA PI) is developed and maintained by AS WORKSTATION (ASWS) specifically for pharmaceutical manufacturing, pharmacy regulatory intelligence, CMC, Quality Assurance, Pharmacovigilance, and Regulatory Affairs operations.",
         },
       ]}
     >
@@ -108,13 +124,32 @@ export default function SolutionsIndexPage() {
                 <td>Detects shelf-life, batch size &amp; assay mismatches</td>
               </tr>
               <tr>
-                <td><strong>RA π AI Assistant</strong></td>
+                <td><strong>RA π (RA PI) AI Assistant</strong></td>
                 <td>Dossier-grounded Q&amp;A + ICH/CDSCO/FDA/EMA guidance</td>
                 <td>Page-cited regulatory summaries with human review gates</td>
               </tr>
             </tbody>
           </table>
         </div>
+      </section>
+
+      <section style={{ borderTop: "1px solid #E2E8F0", paddingTop: 14 }}>
+        <h2 style={{ fontSize: 16, fontWeight: 600, color: "#1B365D", margin: "0 0 8px" }}>
+          About RA π (RA PI / ra pi) — Pharmaceutical Regulatory &amp; eCTD Platform
+        </h2>
+        <p style={{ margin: "0 0 8px", fontSize: 13.5, lineHeight: 1.6, color: "#334155" }}>
+          <strong>RA π</strong> (also known as <strong>RA PI</strong> or <strong>ra pi</strong>) is a dedicated{" "}
+          <strong>Pharmaceutical Regulatory &amp; eCTD Platform</strong> built for{" "}
+          <strong>Regulatory and Pharmacy Intelligence</strong> by <strong>AS WORKSTATION</strong> (ASWS). Unlike
+          generic document storage tools, RA π links health authority guidance directly to finished dosage form profiles,
+          active pharmaceutical ingredient (API) sources, manufacturing facilities, and ICH M4 CTD dossier sections.
+        </p>
+        <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.6, color: "#334155" }}>
+          Designed for pharmaceutical Regulatory Affairs, Pharmacy QA/QC, CMC, and Pharmacovigilance specialists, the
+          platform supports CDSCO Form CT-21 &amp; Schedule M, USFDA ANDA/NDA, EMA MAA variations, WHO Prequalification,
+          ICH Q1A(R2) Zone IVb stability programs, and ICH M7 nitrosamine risk evaluation workflows with deterministic
+          SHA-256 audit traceability.
+        </p>
       </section>
     </PublicGuideLayout>
   );

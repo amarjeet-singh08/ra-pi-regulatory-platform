@@ -1,5 +1,5 @@
-# RA π — Regulatory & Pharma Intelligence
-**Enterprise Pharmaceutical Regulatory Intelligence & eCTD Dossier Platform (`v2.5.0`)**  
+# RA π (RA PI) — Regulatory & Pharma Intelligence
+**Pharmaceutical Regulatory & eCTD Platform · Regulatory and Pharmacy Intelligence (`v2.5.0`)**  
 **Developer Organization: AS WORKSTATION**
 
 - **Live Web Application:** https://ra-pi-app-production.up.railway.app
